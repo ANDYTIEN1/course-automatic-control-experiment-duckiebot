@@ -3,7 +3,7 @@ title: "course-automatic-control-experiment-duckiebot"
 author: "Torbjörn E. M. Nordling"
 date: "2026-12-07"
 version: "0.4"
-license: "Apache-2.0"
+license: "CC-BY-4.0"
 purpose: "Instructions, analysis code, and report template for Experiment 2, and the groups' data and reports."
 type: "student"
 ---
@@ -1056,6 +1056,13 @@ Each mistake links to the step that prevents it.
 | `scripts/select_wheel_frames.py` | Step 4, optional, before the figures: picks the video frames shown in the wheel-overlay figure. |
 | `scripts/duckiebot_analysis/` | The library the scripts import: `tracking/` (video and blob tracking), `data/` (file formats and Pi logs), `analysis/` (angle, sync, processing, quality, case study), `models/`, and `visualization/` (figures). |
 | `scripts/tests/` | Tests of the scripts; `pytest scripts/tests` checks your installation. |
+
+### Licence
+
+These instructions, `README.md`, are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
+you may share and adapt them if you credit Dr. Torbjörn E. M. Nordling as their author, link to the licence, and state your changes.
+The code you use, in `scripts/` and `requirements.txt`, is licensed under the Apache License 2.0 in `LICENSE`.
+Every other file keeps the licence it states, or else that of `LICENSE`.
 
 ## Appendix: compiling LaTeX
 
