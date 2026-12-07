@@ -135,6 +135,7 @@ For the right wheel, replace each value of the left column with the value in the
 | E1 video name | `R5-L-m9_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` | `R5-R-m10_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` |
 | E2 video name | `R5-L-m9_C_b060p040_rep01-03_<YYYYMMDD>` | `R5-R-m10_C_b060p040_rep01-03_<YYYYMMDD>` |
 | Macro file of the figures | `results.tex` | `results-right.tex` |
+| Figure in the report's `figures/` | `fig-small-duty-left-m9.pdf` | `fig-small-duty-right-m10.pdf` |
 
 Copy the video names exactly:
 `010to036by020` is how the Pi writes duties 0.10 to 0.36 in steps of 0.02, not a typo.
@@ -616,12 +617,17 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    Do not `\input` both files in one report, because LaTeX stops with an "already defined" error;
    ask a teaching assistant how the report should name the second wheel's numbers.
 
-   Copy the figures your report uses into its `figures/` folder:
+   Copy the figures your report uses into its `figures/` folder.
+   The script gives each wheel's figures the same names, so rename every figure as you copy it:
+   add the wheel and the motor, such as `-left-m9` or `-right-m10`, before `.pdf`, in the same order as in the motor folder's name.
+   Otherwise the second wheel's figure overwrites the first:
 
    ```bash
    mkdir -p doc/report_Andersson2026_WheelDynamics_Group03/figures
    cp build/figures/db17-r5-left-m9/fig-small-duty.pdf \
-     doc/report_Andersson2026_WheelDynamics_Group03/figures/
+     doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-small-duty-left-m9.pdf
+   cp build/figures/db17-r5-right-m10/fig-small-duty.pdf \
+     doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-small-duty-right-m10.pdf
    ```
 
 ### Going further
@@ -819,7 +825,7 @@ doc/report_Andersson2026_WheelDynamics_Group03/
 ├── references.bib
 ├── results.tex
 └── figures/
-    └── fig-step-06.pdf
+    └── fig-step-06-left-m9.pdf
 ```
 
 List every group member as an author, with their student ID, in order of falling contribution.
@@ -851,7 +857,7 @@ Its minimal skeleton is:
 ...
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/fig-step-06.pdf}
+  \includegraphics[width=\linewidth]{figures/fig-step-06-left-m9.pdf}
   \caption{...}
 \end{figure}
 ...
@@ -889,7 +895,8 @@ git add doc/report_Andersson2026_WheelDynamics_Group03/main.tex
 git add doc/report_Andersson2026_WheelDynamics_Group03/references.bib
 git add doc/report_Andersson2026_WheelDynamics_Group03/results.tex
 git add doc/report_Andersson2026_WheelDynamics_Group03/results-right.tex
-git add doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-step-06.pdf
+git add doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-step-06-left-m9.pdf
+git add doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-step-06-right-m10.pdf
 git commit -m "Add the group report"
 git push
 ```
