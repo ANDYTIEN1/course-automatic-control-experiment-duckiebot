@@ -173,7 +173,7 @@ Git keeps the history of every file in a repository, and GitHub stores repositor
 You need no earlier experience with either:
 follow the steps in order.
 Do steps 1 to 4 before the lab.
-Steps 5 to 7, the hand-in, come after the analysis, under [Hand-in: two pull requests](#hand-in-two-pull-requests).
+Steps 5 to 7, the hand-in, come after the analysis: steps 5 and 6 under [Hand-in: two pull requests](#hand-in-two-pull-requests), and step 7 under [Your group report](#your-group-report).
 
 ### 1. Create a GitHub account (every member)
 
@@ -344,9 +344,10 @@ Start a new video for each clip, so that you get four videos: E1 left, E2 left, 
    `exit` closes the connection.
 
 2. **Prepare and test the Pi.**
-   Go to the folder of the test script, and start `tmux`, so that a test continues if the connection drops (the same command reconnects):
+   Stop the robot's own driver, which holds the motors, go to the folder of the test script, and start `tmux`, so that a test continues if the connection drops (the same command reconnects):
 
    ```bash
+   sudo systemctl stop cherry
    source ~/venv/bin/activate
    cd ~/experiments
    tmux new -A -s run
@@ -369,7 +370,7 @@ Start a new video for each clip, so that you get four videos: E1 left, E2 left, 
    ```
 
    - `led --times 3` blinks the green sync LED three times: check that it works and that the camera sees it.
-   - `motor ... --duty 0.3 --seconds 2` spins one wheel at 30 % duty for 2 s: check that the right wheel moves and turns forward.
+   - `motor ... --duty 0.3 --seconds 2` spins one wheel at 30 % duty for 2 s: check that the wheel you named with `--side` moves and turns forward.
    - `motor_trial.py B ... --dry-run` runs a trial with a fake motor and LED, to check that the options are accepted.
      It writes real files ending in `_DRY`, which you delete in step 5.
    - If the wrong wheel moves or a wheel turns backward, stop with Ctrl+C and ask a teaching assistant;
@@ -590,7 +591,7 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    Repeat it with `--figure step-06`, `step-10`, `hysteresis`, and `rest-noise`:
 
    - **4a, `small-duty`:** E1, the duty raised and lowered in small steps.
-     You should see the speed stay at zero until a start duty, somewhere between about 0.2 and 0.4, and the wheel stop again on the way down at a lower duty.
+     You should see the speed stay at zero until a start duty, somewhere between about 0.2 and 0.36, the top of the E1 sweep (if the wheel has not started by 0.36, ask a teaching assistant), and the wheel stop again on the way down at a lower duty.
      Does a small step move the wheel, as the linear model predicts (P1)?
    - **4b, `step-06`:** E2, the step from 0 to 0.6, with the fitted first-order model.
      You should see a smooth rise to a steady speed of roughly 15 to 20 rad/s within about a second, and a model that fits it well.
@@ -605,8 +606,21 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
      First run, with `--turns` set to `positive_duty_turns` of `setup.toml`:
 
      ```bash
-     python scripts/select_wheel_frames.py <video-folder>/<video name>.mp4 --turns cw
+     python scripts/select_wheel_frames.py <video-folder>/<video name>.mp4 --turns cw \
+         --out build/wheel_frames/db17-r5-left-m9
      ```
+
+     Then draw the figure from those frames:
+
+     ```bash
+     python scripts/plot_case_study_csme2026.py --data data \
+         --folder db17-r5-left-m9 --figure wheel-overlay \
+         --wheel-frames build/wheel_frames/db17-r5-left-m9 \
+         --figures build/figures/db17-r5-left-m9 \
+         --macros doc/report_Andersson2026_WheelDynamics_Group03/results.tex
+     ```
+
+     Give each wheel its own `--out` and `--wheel-frames` folder, so that the second wheel does not overwrite the first.
 
    `methods` draws a schematic of the method, the same for every group, from no data, so it writes no `results.tex`.
 
@@ -824,8 +838,10 @@ doc/report_Andersson2026_WheelDynamics_Group03/
 ├── main.tex
 ├── references.bib
 ├── results.tex
+├── results-right.tex
 └── figures/
-    └── fig-step-06-left-m9.pdf
+    ├── fig-step-06-left-m9.pdf
+    └── fig-step-06-right-m10.pdf
 ```
 
 List every group member as an author, with their student ID, in order of falling contribution.
@@ -925,7 +941,7 @@ git branch --show-current
 git log --oneline -5
 ```
 
-`git add data\raw\<motor folder>\frames\*.parquet` works in every terminal, because git expands the `*` itself.
+`git add data/raw/<motor folder>/frames/*.parquet` works in every terminal, because git expands the `*` itself and accepts `/` everywhere.
 
 **Get updates from the course repository into your fork (sync).**
 This only copies the course repository's commits to your fork's `main`;
@@ -1013,7 +1029,7 @@ Instead of steps 4 and 5:
 7. To answer a review, open the file on your branch, tap the pencil to edit it, or upload a file with the same name to replace it, and commit to the same branch.
 
 For the report, write and compile on Overleaf in Safari ([Compiling LaTeX](#appendix-compiling-latex)).
-Then upload `main.tex`, `references.bib`, `results.tex`, and the figures to your report folder on the branch `group03-report`.
+Then upload `main.tex`, `references.bib`, `results.tex`, `results-right.tex`, and the figures to your report folder on the branch `group03-report`.
 If you make that branch yourself, first click **Sync fork** on your fork after the data pull request is merged, so that the fork holds the data.
 
 **With an app.**
@@ -1059,10 +1075,10 @@ Each mistake links to the step that prevents it.
 
 ### Licence
 
-These instructions, `README.md`, the glossary, `GLOSSARY.md`, and the lecture slides in `doc/lecture_Nordling2026_Exp2/` are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
+These instructions, `README.md`, the glossary, `GLOSSARY.md`, and the LaTeX sources and figures of the lecture slides in `doc/lecture_Nordling2026_Exp2/` are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
 you may share and adapt them if you credit Dr. Torbjörn E. M. Nordling as their author, link to the licence, and state your changes.
 The code you use, in `scripts/` and `requirements.txt`, is licensed under the Apache License 2.0 in `LICENSE`.
-Every other file keeps the licence it states, or else that of `LICENSE`.
+Neither licence covers the logos, the screenshots in `assets/image/` and the slides, or the Beamer theme files (`*.sty`), which belong to their owners, nor your group's data and report.
 
 ## Appendix: compiling LaTeX
 
