@@ -1,8 +1,8 @@
 ---
 title: "course-automatic-control-experiment-duckiebot"
 author: "Torbjörn E. M. Nordling"
-date: "2026-11-12"
-version: "0.2"
+date: "2026-12-07"
+version: "0.3"
 license: "Apache-2.0"
 purpose: "Instructions, analysis code, and report template for Experiment 2, and the groups' data and reports."
 type: "student"
@@ -34,6 +34,56 @@ The code in `scripts/` turns each video and the Pi log into wheel angle, speed, 
 - Each group hands in one report, written together.
 - The software on the Duckiebot is already on its SD card;
   this repository holds only the code that runs on your computer.
+
+## What to record and hand in
+
+Record E1 and E2 on **both wheels** of your robot:
+first the left wheel with its motor, then the right wheel with its motor.
+
+| Item | Per wheel | Both wheels |
+|---|---|---|
+| Phone videos | 2 (E1, E2) | 4 |
+| Pi trials | 5 (2 in E1, 3 in E2) | 10 |
+| Pi log files | 2 per trial | 20 |
+| Motor folders in `data/raw/` | 1 | 2 |
+| Frame tables `frames/*.parquet` | 2 | 4 |
+
+The Pi writes two files per trial, `<trial>_events.csv` and `<trial>_meta.json`, and you copy `motor_mapping.json` once.
+It goes into both `pi/` folders.
+Copy every file of each Pi label folder (`*`), so that none is missed.
+Videos are 1 to 2.4 GB each, so keep 5 to 10 GB free on the phone and the laptop.
+
+| | Left wheel | Right wheel |
+|---|---|---|
+| Pi label | `R5-L-m9` | `R5-R-m10` |
+| Options | `--side L --motor m9` | `--side R --motor m10` |
+| Motor folder | `db17-r5-left-m9` | `db17-r5-right-m10` |
+| E1 video | `R5-L-m9_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` | `R5-R-m10_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` |
+| E2 video | `R5-L-m9_C_b060p040_rep01-03_<YYYYMMDD>` | `R5-R-m10_C_b060p040_rep01-03_<YYYYMMDD>` |
+
+The right wheel is mirrored, so positive duty may turn it the other way:
+note `cw` or `ccw` for each wheel separately.
+
+## Replace the example names
+
+Every command and file name in this README uses an example: robot **R5**, left motor **m9**, and right motor **m10**.
+R5 is a placeholder, not your robot: replace it, and every other example in the table, with your own values before you run a command.
+Replace the whole name, so that `R5-L-m9` becomes your own label, and keep the case of the example, upper case in `R5` and lower case in `r5`.
+
+| Example | Replace with | Where it appears |
+|---|---|---|
+| `R5`, `r5` | your robot, `R1` to `R8`, written on the robot; upper case in Pi commands, labels, and video names, lower case in folder names | `--robot R5`, `R5-L-m9`, `db17-r5-left-m9` |
+| `m9`, `m10` | the numbers written on your left and right motors, `m1` to `m16` | `--motor m9`, `R5-L-m9`, `R5-R-m10` |
+| `L`, `left` and `R`, `right` | the wheel a motor drives, seen from behind the robot driving forward | `--side L`, `R5-L-m9`, `db17-r5-left-m9` |
+| `<YYYYMMDD>` | the recording date, such as `20261112` | video names |
+| `group03`, `Group03` | your group number, two digits | branch names, the report folder |
+| `Andersson`, `WheelDynamics` | the family name of the first author and two words of your report title, in ASCII letters | the report folder |
+| `<user>`, `<address>` | the robot's user name and address from the teaching assistants | `ssh`, `scp` |
+| `<repo-path>`, `<video-folder>` | the path of your cloned folder and of the folder that holds your videos | `cd`, `track_video.py` |
+| `<trial1>`, `<trial2>`, ... | the trial IDs printed by the Pi and listed in `trials.csv` | `track_video.py` |
+
+For example, a group with robot R2, left motor m7, and right motor m4 writes `--robot R2 --side L --motor m7`, the label `R2-L-m7`, the folder `db17-r2-left-m7`, and, for the right wheel, `--robot R2 --side R --motor m4`, `R2-R-m4`, and `db17-r2-right-m4`.
+Check every command before you press Enter: no `R5`, `m9`, `group03`, or `<...>` may remain unless it is really yours.
 
 ## What you will learn
 
@@ -71,7 +121,7 @@ each links to its instructions.
    install Python and FFmpeg on at least one group member's laptop ([Install Python and FFmpeg](#install-python-and-ffmpeg)).
    The lecture slides are LaTeX source in `doc/lecture_Nordling2026_Exp2/`:
    compile them to read them, as [Compiling LaTeX](#appendix-compiling-latex) explains if you have never done it.
-2. **In the lab (50 minutes):** record the two clips E1 and E2 ([In the lab](#in-the-lab-run-the-experiment)).
+2. **In the lab:** record the two clips E1 and E2 on each wheel, four videos in all ([In the lab](#in-the-lab-run-the-experiment)).
 3. **At home:** analyse the videos ([From video to figures](#from-video-to-figures)), hand in the data, then write and hand in the report ([Step by step](#step-by-step-accounts-tools-and-hand-in), steps 5 to 7).
 
 ## Hand-in: two pull requests
@@ -172,6 +222,16 @@ pytest scripts/tests
 Run the `source` line again in every new terminal;
 the prompt then starts with `(.venv)`, and `python` means the Python of the repository.
 
+## Lab checklist
+
+Bring and check these before you go to the lab:
+
+- A phone that is charged and set to slow motion at 1280x720 and 240 frames/s, with enough free space for the videos (see *What to record and hand in*).
+- A laptop with the repository cloned, and with `ssh` and `scp` working.
+- From the teaching assistants: the robot's user name, address, and password.
+- The wheel, the blue tape, and the green sync LED all in the camera view, with the camera steady.
+- The same framing for the two clips of one wheel.
+
 ## In the lab: run the experiment
 
 The example is robot R5, left wheel, motor m9;
@@ -191,14 +251,32 @@ Bring a laptop with the repository cloned, so that you can copy the Pi logs befo
 
    The first time, SSH asks whether to trust the robot: type `yes`.
    The password does not show while you type it.
+   If SSH warns that the host key changed, run `ssh-keygen -R <address>` on the laptop and connect again.
 2. **Prepare the Pi.**
-   Stop the robot's own driver, which holds the motors, go to the folder of the test script, and start `tmux`, so that a test continues if the connection drops (the same command reconnects):
+   Go to the folder of the test script, and start `tmux`, so that a test continues if the connection drops (the same command reconnects):
 
    ```bash
-   sudo systemctl stop cherry
+   source ~/venv/bin/activate
    cd ~/experiments
    tmux new -A -s run
    ```
+
+   **Test the bot** before you record, once per session.
+   If `python3` cannot find the motor libraries, first run `source ~/venv/bin/activate`.
+
+   ```bash
+   python3 bot_test.py led --times 3
+   python3 bot_test.py motor --robot R5 --side L --duty 0.3 --seconds 2
+   python3 bot_test.py motor --robot R5 --side R --duty 0.3 --seconds 2
+   python3 motor_trial.py B --robot R5 --side L --motor m9 --duty 0.5 --repeat 1 --dry-run
+   ```
+
+   - `led --times 3` blinks the green sync LED three times: check that it works and that the camera sees it.
+   - `motor ... --duty 0.3 --seconds 2` spins one wheel at 30 % duty for 2 s: check that the right wheel moves and turns forward.
+   - `motor_trial.py B ... --dry-run` runs a trial with a fake motor and LED, to check that the options are accepted;
+     it writes real files ending in `_DRY`, which you delete before you record (see below).
+   - If the wrong wheel moves or a wheel turns backward, stop and ask a teaching assistant;
+     do not edit the mapping yourself.
 
 3. **Record clip E1, the dense sweep, in one video.**
    Start the video with the wheel, the blue tape, and the green LED in view, wait about 3 seconds, and run both directions, the second after the first prints `Done (completed)`.
@@ -222,10 +300,98 @@ Bring a laptop with the repository cloned, so that you can copy the Pi logs befo
      --rest 2 --repeat 1 --repeats 3
    ```
 
+   **When the Pi writes files, and how to check and delete them.**
+
+   One `motor_trial.py` call runs one trial for each repeat, and `--repeats 3` runs three trials one after another.
+   The Pi writes the two files of a trial, `<trial>_events.csv` and `<trial>_meta.json`, into `~/fresh_motor_study/data/raw/R5-L-m9` **only when that trial ends**:
+   after it prints `Done (completed)`, or `Done (aborted)` if you pressed Ctrl+C or an error stopped it.
+   So a trial you stop with Ctrl+C still leaves files, with status `aborted`, and the later repeats of that call do not run.
+   Every trial also appends one row, with its `status`, to `~/fresh_motor_study/trial_index.csv` on the Pi.
+   A trial ID is `<label>_<test>_<condition>_rep<NN>_<YYYYMMDD>_<HHMMSS>`, such as `R5-L-m9_C_b060p040_rep01_20261112_142210`, and its time is the start of the trial.
+   `bot_test.py` writes no data files, but `motor_trial.py ... --dry-run` does: its trial ID ends in `_DRY`, its status is `completed_dryrun`, and the files land in the same folder.
+   One E1 command is one trial, so E1 gives 2 trials;
+   one E2 command with `--repeats 3` gives 3 trials.
+   Check what a command created with the commands below.
+   Nothing is lost when a run goes wrong, but a bad run stays in the folder and is copied with the rest:
+   so, the moment a run fails, write down its trial ID with a note such as `bad: wheel stuck`, and do not keep it in your memory.
+
+   Check the Pi clock first, since the trial IDs take their time from it and a Pi without internet can have a wrong date:
+
+   ```bash
+   date
+   ```
+
+   Check the latest data, newest file first:
+
+   ```bash
+   ls -lt ~/fresh_motor_study/data/raw/R5-L-m9 | head -n 10
+   find ~/fresh_motor_study/data/raw/R5-L-m9 -type f -mmin -15
+   ls ~/fresh_motor_study/data/raw/R5-L-m9 | wc -l
+   tail -n 5 ~/fresh_motor_study/trial_index.csv
+   grep '"status"' ~/fresh_motor_study/data/raw/R5-L-m9/<trial-id>_meta.json
+   ```
+
+   - The first command lists the 10 newest files with their times.
+   - The second lists the files written in the last 15 minutes.
+   - The third counts the files: it must be exactly 2 per trial of your good runs, so 10 for one wheel, once the `_DRY` files are deleted.
+   - The fourth shows the last 5 trials of the whole Pi with their `status` (`completed`, `aborted`, or `completed_dryrun`): this index lists the trials of every robot that used this Pi, and it keeps a row after you delete a trial's files.
+   - The fifth shows the status of one trial;
+     it must be `completed`.
+
+   Delete an unwanted trial before you copy the logs to the laptop.
+   First list its files, with its full trial ID including the time:
+
+   ```bash
+   ls ~/fresh_motor_study/data/raw/R5-L-m9 | grep <trial-id>
+   ```
+
+   Then delete exactly those files, answering `y` to each question, and list the folder again:
+
+   ```bash
+   rm -i ~/fresh_motor_study/data/raw/R5-L-m9/<trial-id>*
+   ls -lt ~/fresh_motor_study/data/raw/R5-L-m9 | head -n 10
+   ```
+
+   - Deleting cannot be undone, so never run `rm -r` on the folder or `rm *`.
+   - A trial in `pi/` with no video stops step 3 of the analysis: when one repetition of E2 fails, record the whole E2 clip again, delete the old video, and delete the log files of all three trials of that old clip.
+   - Mark practice runs with `--repeat 99`, and delete them before you copy the logs.
+   - Delete the files of a dry run, which end in `_DRY`: first `ls ~/fresh_motor_study/data/raw/R5-L-m9 | grep _DRY`, then `rm -i ~/fresh_motor_study/data/raw/R5-L-m9/*_DRY_*`.
+   - Do not copy or commit `trial_index.csv`: this course builds `trials.csv` from the files in `pi/`.
+   - Before you leave the lab, the folder must hold only the trials of the videos you keep: 5 trials per wheel.
+   - If you have already copied the logs, delete the same files in `pi/` of the motor folder on the laptop before you run `start_motor_folder.py --trials`.
+
 5. **Write down** each video's name, below, and the trial IDs the script prints.
    Ctrl+C stops the motors at once;
    `exit` closes the connection.
 6. **Before you leave, copy the Pi logs** to the laptop, still on the robot's Wi-Fi.
+   Placeholders in the commands below:
+   `<user>` and `<address>` are the robot's user name and address from the teaching assistants, and `<repo-path>` is the path of your own cloned folder `course-automatic-control-experiment-duckiebot`.
+   Remove the angle brackets when you replace them.
+
+   Find `<repo-path>` in one of these ways:
+
+   - **Windows, easiest:** open the cloned folder in File Explorer, right-click an empty space in it, and choose **Open Git Bash here** (on Windows 11, first **Show more options**).
+     The terminal then already stands in the right folder, so skip the `cd` below.
+   - **Windows, by path:** write the Windows path in Git Bash form, with the drive letter in lower case after a `/` and every backslash as `/`.
+     For example, `C:\Users\ann\Documents\course-automatic-control-experiment-duckiebot` becomes `/c/Users/ann/Documents/course-automatic-control-experiment-duckiebot`.
+   - **macOS:** type `cd ` (with a space) in Terminal and drag the folder from Finder into the window.
+   - **Not sure where you cloned it:** search for it.
+
+   ```bash
+   find ~ -maxdepth 4 -type d -name course-automatic-control-experiment-duckiebot 2>/dev/null
+   ```
+
+   Then go there and check:
+
+   ```bash
+   cd <repo-path>
+   pwd
+   ls
+   ```
+
+   `pwd` prints the path you are in, and `ls` must list `README.md`, `data`, and `scripts`.
+   If it does not, you are in the wrong folder, and the downloaded files would land in the wrong place.
+
    In Git Bash or Terminal, in the repository folder, make the folder for them and copy them:
 
    ```bash
@@ -251,6 +417,37 @@ Name the videos exactly, with the recording date in place of `<YYYYMMDD>`, such 
 Copy the names exactly:
 `010to036by020` is how the Pi writes duties 0.10 to 0.36 in steps of 0.02, not a typo.
 The figure script takes exactly one video of each kind, so give any other clip a name that does not contain `_A_sweep_dense_` or `_C_b060p040`.
+
+### The second wheel
+
+Repeat steps 3 to 6 for the right wheel, with `--side R --motor m10` in every command and the Pi label `R5-R-m10`.
+Start a new video for each clip, so that the four videos are E1 left, E2 left, E1 right, and E2 right.
+If the wrong wheel moves, stop with Ctrl+C and ask a teaching assistant;
+do not edit the mapping yourself.
+
+```bash
+python3 motor_trial.py A --robot R5 --side R --motor m10 \
+  --camera-fps 240 --direction forward --start 0.10 --top 0.36 \
+  --step 0.02 --hold 2 --repeat 1
+python3 motor_trial.py A --robot R5 --side R --motor m10 \
+  --camera-fps 240 --direction backward --start 0.10 --top 0.36 \
+  --step 0.02 --hold 2 --repeat 1
+python3 motor_trial.py C --robot R5 --side R --motor m10 \
+  --camera-fps 240 --base 0.6 --delta 0.40 --settle 3 --hold 3 \
+  --rest 2 --repeat 1 --repeats 3
+```
+
+Copy both label folders to the laptop before you leave:
+
+```bash
+mkdir -p data/raw/db17-r5-right-m10/pi
+scp '<user>@<address>:fresh_motor_study/data/raw/R5-R-m10/*' \
+  data/raw/db17-r5-right-m10/pi/
+cp data/raw/db17-r5-left-m9/pi/motor_mapping.json \
+  data/raw/db17-r5-right-m10/pi/
+sha256sum data/raw/db17-r5-right-m10/pi/*
+ssh <user>@<address> 'sha256sum fresh_motor_study/data/raw/R5-R-m10/*'
+```
 
 **Copy the videos to the laptop.**
 Copy each original video from the phone by cable or memory card, never through a messaging app, which compresses the video and changes its timing.
@@ -389,6 +586,68 @@ dragging a file into the Git Bash window types its path for you.
    `results.tex` holds every number as a LaTeX macro:
    `\input{results.tex}` in the preamble of your report lets you write `\StartDuty` in the text, so the text always matches the data;
    write a macro that contains `\pm` inside `$...$`.
+
+### The second wheel: analysis commands
+
+Run the whole of *From video to figures* again for the right wheel, with its own folder, videos, and trials.
+Take the trial IDs from `trials.csv` of that folder.
+
+```bash
+python scripts/start_motor_folder.py data/raw/db17-r5-right-m10
+```
+
+Check every value of `data/raw/db17-r5-right-m10/setup.toml`, including `motor`, `motor_label`, and `positive_duty_turns` of this wheel;
+ask a teaching assistant about any value you are unsure of.
+
+```bash
+python scripts/start_motor_folder.py data/raw/db17-r5-right-m10 --trials \
+    --run R5-R-m10_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD> \
+    --match _010to036by020_
+python scripts/start_motor_folder.py data/raw/db17-r5-right-m10 --trials \
+    --run R5-R-m10_C_b060p040_rep01-03_<YYYYMMDD> --match _C_b060p040_
+```
+
+```bash
+python scripts/track_video.py <video-folder>/<E1 right video name>.mp4 \
+    --folder data/raw/db17-r5-right-m10 --mode stand \
+    --camera "phone slow motion 1280x720 240 fps" \
+    --experiment A-dense --sync log+led \
+    --pi-log "pi/<trial1>_events.csv;pi/<trial2>_events.csv" \
+    --trials "<trial1>;<trial2>" \
+    >> data/raw/db17-r5-right-m10/runs.csv
+python scripts/track_video.py <video-folder>/<E2 right video name>.mp4 \
+    --folder data/raw/db17-r5-right-m10 --mode stand \
+    --camera "phone slow motion 1280x720 240 fps" \
+    --experiment C --sync log+led \
+    --pi-log "pi/<trial1>_events.csv;pi/<trial2>_events.csv;pi/<trial3>_events.csv" \
+    --trials "<trial1>;<trial2>;<trial3>" \
+    >> data/raw/db17-r5-right-m10/runs.csv
+```
+
+```bash
+python scripts/process_raw.py data/raw/db17-r5-right-m10
+python scripts/quality_report.py --raw data/raw --processed data/processed \
+    db17-r5-right-m10
+```
+
+Draw each figure with its own figures folder and its own macro file:
+
+```bash
+python scripts/plot_case_study_csme2026.py --data data \
+    --folder db17-r5-right-m10 --figure small-duty \
+    --figures build/figures/db17-r5-right-m10 \
+    --macros doc/report_Andersson2026_WheelDynamics_Group03/results-right.tex
+```
+
+Repeat it with `--figure step-06`, `step-10`, `hysteresis`, and `rest-noise`.
+
+### Two wheels and `results.tex`
+
+Run the whole of *From video to figures* once for each motor folder, `db17-r5-left-m9` and `db17-r5-right-m10`, with its own videos, trials, and `setup.toml`.
+`plot_case_study_csme2026.py` takes one `--folder` and writes the same macro names, such as `\Gain`, each time.
+Give each wheel its own `--figures` folder and its own `--macros` file, such as `results.tex` and `results-right.tex`.
+Do not `\input` both files in one report, because LaTeX stops with an "already defined" error;
+ask a teaching assistant how the report should name the second wheel's numbers.
 
 ### Going further
 
@@ -665,6 +924,10 @@ git push -u origin group03-data
 cd ../../..
 ```
 
+**Both wheels.**
+Run the `cd`, the three `git add` lines, and the `git status` for `db17-r5-right-m10` as well, before the commit:
+one commit and one pull request hold both motor folders, with four `.parquet` files and no video.
+
 `git status` must list every file of the folder under *Changes to be committed*;
 if a `git add` line printed `fatal: pathspec ... did not match`, that line added nothing, so check the file names and add them again.
 The other members get the branch with:
@@ -726,7 +989,126 @@ git commit -m "Add the group report"
 git push
 ```
 
+**Both wheels.**
+Also add the second wheel's macro file and figures, by name:
+
+```bash
+git add doc/report_Andersson2026_WheelDynamics_Group03/results-right.tex
+git add doc/report_Andersson2026_WheelDynamics_Group03/figures/<each right-wheel figure>.pdf
+```
+
 Open the pull request as in step 5, by **2026-11-26**.
+
+### Git commands in any terminal
+
+`git` works the same in Git Bash, PowerShell, the Command Prompt, the macOS Terminal, and Linux terminals.
+Type each command below on its own line in whichever terminal you use.
+Only the commands around git differ (see the table below), so keep using Git Bash for the other commands of this README.
+Replace `<your-branch>`, `<your-username>`, and the other `<...>` with your own values, and remove the angle brackets.
+
+**Check that git works, and go to your clone.**
+
+```text
+git --version
+```
+
+- PowerShell: `cd C:\Users\ann\Documents\course-automatic-control-experiment-duckiebot`
+- Command Prompt: `cd /d C:\Users\ann\Documents\course-automatic-control-experiment-duckiebot` (`/d` also changes the drive)
+- macOS and Linux: `cd ~/<folder>/course-automatic-control-experiment-duckiebot`
+
+If the path has spaces, put it in double quotes.
+
+**Once: tell git who you are, clone your fork, and add the course repository.**
+
+```text
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git clone https://github.com/<your-username>/course-automatic-control-experiment-duckiebot.git
+cd course-automatic-control-experiment-duckiebot
+git remote add upstream https://github.com/nordlinglab/course-automatic-control-experiment-duckiebot.git
+git remote -v
+```
+
+`git remote -v` must show `origin` as your fork and `upstream` as `nordlinglab`.
+Git asks you to sign in to GitHub the first time you push: a browser window on Windows, and a token as the password on macOS and Linux (step 4).
+
+**Look before you act.**
+
+```text
+git status
+git branch --show-current
+git log --oneline -5
+```
+
+**Download your group's changes (pull).**
+Run this before you start work, on the branch you work on:
+
+```text
+git switch <your-branch>
+git pull
+```
+
+If the branch is new on your computer, first run `git fetch origin`, then `git switch <your-branch>`.
+
+**Save your work and send it to your fork (push).**
+Add files by name, never with `git add .`:
+
+```text
+git add <path-of-file-1>
+git add <path-of-file-2>
+git status
+git commit -m "Describe what you changed"
+git push
+```
+
+The first push of a new branch needs `git push -u origin <your-branch>`.
+`git add data\raw\<motor folder>\frames\*.parquet` works in every terminal, because git expands the `*` itself.
+
+**Get updates from the course repository into your fork (sync).**
+This only copies the course repository's commits to your fork's `main`;
+never put your own work on `main`:
+
+```text
+git fetch upstream
+git switch main
+git merge --ff-only upstream/main
+git push origin main
+git switch <your-branch>
+```
+
+If `--ff-only` refuses, stop and ask a teaching assistant.
+You can also click **Sync fork** on your fork on github.com, then run `git switch main` and `git pull`.
+To bring the course updates into your branch afterwards, run `git merge main`, and answer a conflict as in step 6.
+
+**Optional: the GitHub CLI `gh`, to work with GitHub from the terminal.**
+Install it with `winget install GitHub.cli` (Windows), `brew install gh` (macOS), or the instructions at <https://cli.github.com> (Linux), then sign in:
+
+```text
+gh auth login
+gh repo sync <your-username>/course-automatic-control-experiment-duckiebot
+gh pr create --repo nordlinglab/course-automatic-control-experiment-duckiebot --base main --head <your-username>:<your-branch> --title "Add data of robot R5" --body "Group 03: <members>"
+gh pr view --web
+```
+
+- `gh auth login` signs in through the browser.
+- `gh repo sync` updates your fork on GitHub from the course repository.
+- `gh pr create` opens the pull request with base `nordlinglab/...` `main` and your branch as head;
+  check both in the pull request on github.com afterwards.
+- The web steps in step 5 work as well, and you do not need `gh`.
+
+**What differs around git, by terminal.**
+
+| Task | Git Bash, macOS, Linux | PowerShell | Command Prompt |
+|---|---|---|---|
+| Continue a command on the next line | `\` at the end | `` ` `` at the end | `^` at the end |
+| Make a folder and its parents | `mkdir -p data/raw/x/pi` | `New-Item -ItemType Directory -Force data\raw\x\pi` | `mkdir data\raw\x\pi` |
+| Copy a file | `cp a b` | `Copy-Item a b` | `copy a b` |
+| Checksum of a file | `sha256sum f` (macOS: `shasum -a 256 f`) | `Get-FileHash -Algorithm SHA256 f` | `certutil -hashfile f SHA256` |
+| Turn on the Python environment | `source .venv/Scripts/activate` (macOS, Linux: `.venv/bin/activate`) | `.\.venv\Scripts\Activate.ps1` | `.venv\Scripts\activate.bat` |
+| Folder separator | `/` | `\` | `\` |
+
+In PowerShell, if turning on the environment is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and answer `Y`.
+`ssh` and `scp` are installed on Windows 10 and 11, and take the same arguments in every terminal, but write the remote path in quotes.
 
 ### On an iPad
 
@@ -774,6 +1156,21 @@ If you make that branch yourself, first click **Sync fork** on your fork after t
 **Working Copy**, in the App Store, is a git app for iPad that clones, commits, and pushes like the commands above.
 Some of its features need a paid unlock;
 check in the App Store which ones before you rely on it.
+
+## Common mistakes that stop a submission
+
+1. Typing the commands other than `git` in PowerShell or the Command Prompt: type them in Git Bash or Terminal.
+2. Leaving `<...>`, `group03`, `Andersson`, or `<YYYYMMDD>` in a command, folder name, or branch name.
+3. Leaving the lab without copying the Pi logs: they are on the robot, and you need its Wi-Fi.
+4. Sending videos through a messaging app (it compresses them), or renaming a video after tracking it.
+5. A trial without a video in `trials.csv`: step 3 of the analysis stops.
+6. Opening the report pull request before the data pull request is merged.
+7. Using `git add .` or `git add -A`, which adds videos, `build/`, or `.venv/`: add files by name.
+8. Committing to `main`, or opening a new pull request instead of pushing to the old branch.
+9. Compiling the report in TeXworks, which uses BibTeX instead of Biber: use `latexmk` or Overleaf.
+10. Starting the data pull request late: review rounds take days, and the report deadline is **2026-11-26**.
+11. Recording one wheel only, or one video that holds both clips: record four videos, two per wheel.
+12. Writing both wheels' numbers into one `results.tex`: the second run overwrites the first, and loading two macro files gives a LaTeX "already defined" error (see *Two wheels and `results.tex`*).
 
 ## Appendix: compiling LaTeX
 
