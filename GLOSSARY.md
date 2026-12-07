@@ -1,9 +1,9 @@
 ---
 title: "Experiment 2 - Glossary"
 author: "Torbjörn E. M. Nordling"
-date: "2026-11-12"
-version: "0.1"
-license: "Apache-2.0"
+date: "2026-12-07"
+version: "0.2"
+license: "CC-BY-4.0"
 purpose: "Plain-English meanings of the words used in the lecture, the README, and the scripts of Experiment 2."
 ---
 

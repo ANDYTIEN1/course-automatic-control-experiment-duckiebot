@@ -1059,7 +1059,7 @@ Each mistake links to the step that prevents it.
 
 ### Licence
 
-These instructions, `README.md`, are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
+These instructions, `README.md`, the glossary, `GLOSSARY.md`, and the lecture slides in `doc/lecture_Nordling2026_Exp2/` are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
 you may share and adapt them if you credit Dr. Torbjörn E. M. Nordling as their author, link to the licence, and state your changes.
 The code you use, in `scripts/` and `requirements.txt`, is licensed under the Apache License 2.0 in `LICENSE`.
 Every other file keeps the licence it states, or else that of `LICENSE`.
