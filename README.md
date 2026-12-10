@@ -632,6 +632,8 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    Each macro file defines one quantity per line, such as `result@StartDuty@left-m9`;
    a misspelt quantity or motor stops LaTeX with an error that names it.
    Write a number that contains `\pm` inside `$...$`.
+   Keep such a number out of headings, because the PDF bookmark of a heading drops the `\pm`.
+   If your report inputs `results.tex` or `results-right.tex` from an earlier version of these instructions, input the two new files instead, write each number as `\result{StartDuty}{left-m9}`, and delete the old files.
 
    Copy the figures your report uses into its `figures/` folder.
    The script gives each wheel's figures the same names, so rename every figure as you copy it:
