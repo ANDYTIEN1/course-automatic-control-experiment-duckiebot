@@ -36,6 +36,7 @@ from duckiebot_analysis.analysis.case_study import (
     StepResult,
 )
 from duckiebot_analysis.analysis.step_response import SETTLING_BAND
+from duckiebot_analysis.data.layout import parse_motor_folder
 
 MS = 1e3
 EARLY_S = 0.025  # start of a step over which a late start is measured
@@ -69,11 +70,71 @@ def fmt_pm(value: float, sd: float) -> str:
     return f"{value_text} \\pm {fmt(round(sd, decimals), decimals)}"
 
 
-def write_macros(path: Path, macros: dict[str, str], command: str) -> None:
-    """Write one \\newcommand per macro, under the AI-use policy and a header."""
+# Defines \result{<quantity>}{<side>-<motor>} in every macro file of a
+# student's motor folder: once, however many macro files a report inputs, and
+# never over a \result the report defined itself, which would silently change
+# every number. A misspelt name stops LaTeX with an error that names it,
+# rather than printing nothing.
+RESULT_COMMAND = (
+    "\\ifcsname result@defined\\endcsname\\else"
+    "\\ifdefined\\result\\PackageError{results}{\\string\\result\\space is "
+    "already defined}{The macro files read every number with \\string\\result;"
+    " rename your own \\string\\result.}\\else"
+    "\\def\\result#1#2{\\ifcsname result@#1@#2\\endcsname"
+    "\\csname result@#1@#2\\endcsname\\else\\PackageError{results}"
+    "{no number #1 for #2}{Check the quantity and the side and motor, such as "
+    "right-m10, against the macro files you input.}\\fi}\\fi"
+    "\\expandafter\\def\\csname result@defined\\endcsname{}\\fi"
+)
+
+
+def check_designation(designation: str) -> None:
+    """Raise unless designation is the side and motor of a one-wheel folder.
+
+    <side>-<motor> or <side>, as in db17-<robot>-<side>-<motor>, checked by
+    the folder rule of duckiebot_analysis.data.layout, its single copy.
+
+    Raises:
+        ValueError: If designation is not <side>-<motor> or <side>.
+    """
+    # Letters, digits, and hyphens only, before the folder rule sees it: it is
+    # written into LaTeX, and the rule reads only the last part of a path.
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", designation):
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
+    side = designation.split("-", 1)[0]
+    try:
+        _, parsed = parse_motor_folder(f"db17-r1-{designation}")
+    except ValueError:
+        parsed = ""
+    if side not in ("left", "right") or parsed != side:
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
+
+
+def write_macros(
+    path: Path, macros: dict[str, str], command: str, designation: str = ""
+) -> None:
+    """Write one definition per macro, under the AI-use policy and a header.
+
+    Args:
+        path: The LaTeX macro file to write.
+        macros: The macro values by name.
+        command: The command named in the header.
+        designation: The side and motor of a student's motor folder, such as
+            right-m10, as in its name in data/raw/. Each number is then read
+            as \\result{UpSixGain}{right-m10}, so that one report can input the
+            macro files of both wheels; LaTeX macro names hold letters only,
+            so the designation cannot be part of a plain macro name. Empty for
+            the article, whose macros keep their plain names, such as \\StartDuty.
+
+    Raises:
+        ValueError: If a macro name is not letters only, or the designation
+            is not <side>-<motor> or <side>.
+    """
     bad = [k for k in macros if not re.fullmatch(r"[A-Za-z]+", k)]
     if bad:
         raise ValueError(f"macro names must be letters only: {bad}")
+    if designation:
+        check_designation(designation)
     lines = [
         *commented("%"),
         "%",
@@ -89,7 +150,19 @@ def write_macros(path: Path, macros: dict[str, str], command: str) -> None:
             "% two robots or sides counts once per mounting; SpeedSixMin and",
             "% SpeedSixMax range over the same mountings.",
         ]
-    lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items()]
+    if designation:
+        lines += [
+            f"% Read each number as \\result{{<quantity>}}{{{designation}}}, such as",
+            f"% \\result{{UpSixGain}}{{{designation}}}.",
+            RESULT_COMMAND,
+        ]
+        lines += [
+            f"\\expandafter\\newcommand\\csname result@{k}@{designation}"
+            f"\\endcsname{{{v}}}"
+            for k, v in macros.items()
+        ]
+    else:
+        lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items()]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

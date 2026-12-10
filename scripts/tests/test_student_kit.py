@@ -17,6 +17,7 @@
 Run from the repository root: python -m pytest scripts/tests
 """
 
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -125,6 +126,10 @@ def test_configure_points_at_one_motor(tmp_path):
 
 
 # ------------------------------------------------- case study input checks
+
+# The explicit bidi controls and the implicit marks LRM, RLM, and ALM.
+_BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c")
+
 
 _RUNS_HEADER = (
     "run,video_file,video_sha256,video_bytes,duration_s,resolution,fps_nominal,"
@@ -380,6 +385,93 @@ def test_case_study_accepts_duties_logged_with_rounding_error(tmp_path):
     assert result.speeds_06 == pytest.approx({cs.MOTOR: 12.0}, abs=0.1)
 
 
+def test_read_runs_rejects_a_hash_with_a_trailing_newline(tmp_path):
+    from duckiebot_analysis.data.layout import read_runs
+
+    run, sha = "R5-L-m9_C_b060p040_20261024_113544", "0" * 64
+    row = f'{run},{run}.mp4,"{sha}\n",1,1,1280x720,240,stand,C,log+led,,,\n'
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    with pytest.raises(ValueError, match="video_sha256"):
+        read_runs(tmp_path)
+
+
+def _runs_row(**cells: str) -> str:
+    """Return one runs.csv data row, with the given cells replacing the defaults."""
+    import csv
+    import io
+
+    run = "R5-L-m9_C_b060p040_20261024_113544"
+    row = {
+        "run": run,
+        "video_file": f"{run}.mp4",
+        "video_sha256": "0" * 64,
+        "video_bytes": "1",
+        "duration_s": "1",
+        "resolution": "1280x720",
+        "fps_nominal": "240",
+        "mode": "stand",
+        "experiment": "C",
+        "sync": "",
+        "pi_log": "",
+        "trials": "",
+        "notes": "",
+    } | cells
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerow(row.values())
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "column", ["run", "video_file", "experiment", "pi_log", "notes"]
+)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "\n",
+        "\r\n",
+        "\r",
+        "\u2028",
+        "\u2029",
+        "\x85",
+        "\t",
+        "\x00",
+        "\x7f",
+        *sorted(_BIDI),
+    ],
+)
+def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, bad):
+    from duckiebot_analysis.data.layout import read_runs
+
+    row = _runs_row(**{column: f"C{bad}x"})
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    code = re.escape(f"U+{ord(bad[0]):04X}")  # the first refused character
+    with pytest.raises(
+        ValueError,
+        match=f"{column} must not contain a line break, control, or bidi.*{code}",
+    ):
+        read_runs(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "notes", ["左輪　重測", "no break", "👩‍🔧 fixed", "soft­hyphen"]
+)
+def test_read_runs_accepts_spaces_and_marks_students_type(tmp_path, notes):
+    from duckiebot_analysis.data.layout import read_runs
+
+    row = _runs_row(notes=notes)
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    assert [r.notes for r in read_runs(tmp_path)] == [notes]
+
+
+def test_read_runs_accepts_a_plain_row(tmp_path):
+    from duckiebot_analysis.data.layout import read_runs
+
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + _runs_row(), encoding="utf-8")
+    assert [r.run for r in read_runs(tmp_path)] == [
+        "R5-L-m9_C_b060p040_20261024_113544"
+    ]
+
+
 def test_read_runs_rejects_a_run_listed_twice(tmp_path):
     from duckiebot_analysis.data.layout import read_runs
 
@@ -420,6 +512,8 @@ def test_configure_explains_why_a_both_folder_is_refused():
 
 # ------------------------------------------------- property tests of the name parsers
 
+import unicodedata  # noqa: E402
+
 from duckiebot_analysis.data.layout import (  # noqa: E402
     is_motor_folder_name,
     motor_folder_name,
@@ -429,7 +523,9 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 # No example database, so that a test run writes nothing outside scripts/.
-_PROPERTY = settings(database=None, max_examples=300)
+# No time limit per example: the first example may import Matplotlib and
+# build its font cache.
+_PROPERTY = settings(database=None, max_examples=300, deadline=None)
 _MOTOR_IDS = st.integers(1, 16).map(lambda k: f"m{k}")
 _LABELS = st.one_of(
     st.tuples(st.sampled_from("LR"), _MOTOR_IDS).map(lambda x: f"{x[0]}-{x[1]}"),
@@ -443,6 +539,19 @@ _TAGS = st.from_regex(r"[A-Za-z0-9][A-Za-z0-9_-]{0,12}", fullmatch=True)
 _STARTS = st.datetimes(
     min_value=datetime(2000, 1, 1), max_value=datetime(2099, 12, 31)
 ).map(lambda d: d.replace(microsecond=0))
+
+
+@_PROPERTY
+@given(st.text(alphabet=st.one_of(st.characters(), st.sampled_from(sorted(_BIDI)))))
+def test_refused_cell_character_finds_every_refused_character(value):
+    from duckiebot_analysis.data.layout import refused_cell_character
+
+    # The requirement: refuse every control character, line or paragraph
+    # separator, and bidi control, and nothing else.
+    refused = [
+        c for c in value if unicodedata.category(c) in ("Cc", "Zl", "Zp") or c in _BIDI
+    ]
+    assert refused_cell_character(value) == (refused[0] if refused else None)
 
 
 @_PROPERTY
@@ -1233,6 +1342,333 @@ def test_figure_option_draws_only_that_figure(synthetic_data, tmp_path, name, ca
     shown = [line for line in lines if line.startswith(f"fig-{name}.pdf: ")]
     assert len(shown) == 1
     assert len(shown[0]) > len(f"fig-{name}.pdf: ") + 10
+
+
+def _result_names(path: Path) -> set[str]:
+    """Return the <quantity>@<side>-<motor> names a macro file defines."""
+    import re
+
+    text = path.read_text(encoding="utf-8")
+    pattern = r"\\newcommand\\csname result@([A-Za-z]+@[a-z0-9-]+)\\endcsname"
+    return set(re.findall(pattern, text))
+
+
+def _write_wheel_macros(data: Path, tmp_path: Path, folder: str, label: str) -> Path:
+    """Write synthetic data of one wheel and its macro file, as a student does."""
+    import plot_case_study_csme2026 as script
+    from synthetic_case_study import write_case_study_data
+
+    write_case_study_data(data, folder, label)
+    side_motor = folder.split("-", 2)[2]  # db17-r5-left-m9 gives left-m9
+    macros = tmp_path / "report" / f"results-{side_motor}.tex"
+    argv = ["--data", str(data), "--folder", folder, "--figure", "small-duty"]
+    argv += ["--figures", str(tmp_path / folder), "--macros", str(macros)]
+    assert script.main(argv) == 0
+    return macros
+
+
+@pytest.mark.parametrize(
+    ("folder", "label", "designation"),
+    [
+        ("db17-r5-left-m9", "R5-L-m9", "left-m9"),
+        ("db17-r5-right-m10", "R5-R-m10", "right-m10"),
+    ],
+)
+def test_student_numbers_are_named_by_side_and_motor(
+    tmp_path, folder, label, designation
+):
+    macros = _write_wheel_macros(tmp_path / "data", tmp_path, folder, label)
+    text = macros.read_text(encoding="utf-8")
+    name = f"result@StopDuty@{designation}"
+    assert f"\\expandafter\\newcommand\\csname {name}\\endcsname{{0.10}}" in text
+    assert "\\newcommand{\\StopDuty}" not in text
+    names = _result_names(macros)
+    assert names and all(n.endswith(f"@{designation}") for n in names)
+
+
+def test_both_wheels_macro_files_share_no_name(tmp_path):
+    # A report that inputs both files must not define a number twice.
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    right = _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    assert left.name == "results-left-m9.tex"
+    assert right.name == "results-right-m10.tex"
+    assert _result_names(left) and not _result_names(left) & _result_names(right)
+
+
+def _compile(
+    folder: Path,
+    body: str,
+    preamble_first: str = "",
+    preamble_last: str = "",
+    halt: bool = True,
+) -> tuple[int, str]:
+    """Compile a report that inputs both wheels' macro files; return code, log."""
+    import shutil
+    import subprocess
+
+    pdflatex = shutil.which("pdflatex")
+    if pdflatex is None:
+        pytest.skip("pdflatex is not installed")
+    tex = folder / "report.tex"
+    preamble = preamble_first + "\\input{results-left-m9.tex}\n"
+    preamble += "\\input{results-right-m10.tex}\n" + preamble_last
+    tex.write_text(
+        f"\\documentclass{{article}}\n{preamble}\\begin{{document}}\n{body}\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run(  # noqa: S603  # fixed command on a test file
+        [pdflatex, "-interaction=nonstopmode", *(["-halt-on-error"] * halt), tex.name],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return run.returncode, (folder / "report.log").read_text(encoding="latin-1")
+
+
+def test_a_report_reads_both_wheels_numbers_with_result(tmp_path):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    body = (
+        "\\typeout{LEFT=\\result{StopDuty}{left-m9}}\n"
+        "\\typeout{RIGHT=\\result{StopDuty}{right-m10}}\n"
+        "Stop duty $\\result{StopDuty}{left-m9}$."
+    )
+    code, log = _compile(left.parent, body)
+    assert code == 0, log[-2000:]
+    assert "LEFT=0.10" in log and "RIGHT=0.10" in log
+
+
+@pytest.mark.parametrize(
+    ("quantity", "designation"), [("StopDutx", "left-m9"), ("StopDuty", "left-m10")]
+)
+def test_a_misspelt_result_stops_latex_and_names_it(tmp_path, quantity, designation):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    code, log = _compile(left.parent, f"\\result{{{quantity}}}{{{designation}}}")
+    assert code != 0
+    assert f"no number {quantity} for {designation}" in log
+
+
+def test_a_report_with_its_own_result_command_stops_latex(tmp_path):
+    # Otherwise every \result of the report would silently mean the student's.
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    report = left.parent
+    mine = "\\newcommand{\\result}[1]{\\textbf{#1}}\n"
+    code, log = _compile(report, "x", preamble_first=mine)
+    assert code != 0
+    assert "\\result is already defined" in log
+    # Where LaTeX goes on after the error, as Overleaf does, the report's own
+    # \result is kept.
+    body = "\\typeout{MEANING=\\meaning\\result}"
+    _, log = _compile(report, body, preamble_first=mine, halt=False)
+    assert "MEANING=\\long macro:#1->\\textbf {#1}" in log
+
+
+def test_result_in_a_heading_with_hyperref_compiles(tmp_path):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    text = left.read_text(encoding="utf-8")
+    assert "result@UpSixGain@left-m9\\endcsname{" in text and "\\pm" in text
+    body = (
+        "\\section{Stop at \\result{StopDuty}{left-m9}}\n"
+        "\\section{Gain $\\result{UpSixGain}{left-m9}$}\nText."
+    )
+    code, log = _compile(left.parent, body, preamble_last="\\usepackage{hyperref}\n")
+    assert code == 0, log[-2000:]
+    # The bookmark holds the number; that of the \pm heading drops the \pm.
+    import re
+
+    escaped = (left.parent / "report.out").read_bytes()
+    raw = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), escaped)
+    assert "Stop at 0.10" in raw.decode("latin-1").replace("\x00", "")
+    assert "removing `\\pm'" in log
+
+
+def test_default_macro_file_is_named_by_side_and_motor(tmp_path):
+    import plot_case_study_csme2026 as script
+    from synthetic_case_study import write_case_study_data
+
+    data, figures = tmp_path / "data", tmp_path / "figures"
+    write_case_study_data(data, "db17-r5-right-m10", "R5-R-m10")
+    argv = ["--data", str(data), "--folder", "db17-r5-right-m10"]
+    argv += ["--figures", str(figures), "--figure", "small-duty"]
+    assert script.main(argv) == 0
+    assert (figures / "results-right-m10.tex").is_file()
+    assert not (figures / "results.tex").exists()
+
+
+@pytest.mark.parametrize(
+    ("folder", "name"),
+    [
+        (cs.MOTOR, "results.tex"),
+        ("db17-r5-left-m9", "results-left-m9.tex"),
+        ("db17-r5-left", "results-left.tex"),
+    ],
+)
+def test_default_macro_file_name(folder, name):
+    import plot_case_study_csme2026 as script
+
+    assert script.default_macro_file(folder) == name
+
+
+def test_article_macros_keep_their_plain_names():
+    import plot_case_study_csme2026 as script
+
+    # The article and the lecture slides use the macros of motor m5 unchanged.
+    assert script.macro_designation(cs.MOTOR) == ""
+
+
+@_PROPERTY
+@given(st.integers(1, 99), st.sampled_from(["left", "right"]), _MOTOR_IDS)
+def test_macro_designation_is_side_and_motor_of_any_folder(robot, side, motor):
+    import plot_case_study_csme2026 as script
+
+    designation = script.macro_designation(f"db17-r{robot}-{side}-{motor}")
+    assert designation == f"{side}-{motor}"
+
+
+@_PROPERTY
+@given(
+    st.sampled_from(["left", "right"]), st.from_regex(r"[a-z0-9]{1,6}", fullmatch=True)
+)
+def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
+    import tempfile
+
+    import plot_case_study_csme2026 as script
+    from duckiebot_analysis.analysis.case_study_macros import write_macros
+
+    # Any motor id the folder rule accepts, such as a3 or 9, not only m<n>.
+    designation = script.macro_designation(f"db17-r5-{side}-{motor}")
+    assert designation == f"{side}-{motor}"
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "results.tex"
+        write_macros(path, {"StopDuty": "0.10"}, "test", designation)
+        assert f"result@StopDuty@{designation}" in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        "db17-r1-left-m9\n",
+        "db17-r1-both-m9-m10\n",
+        "db17-r1-left\n",
+        "db17-r1\n-left-m9",
+    ],
+)
+def test_a_folder_name_with_a_newline_is_refused(folder):
+    with pytest.raises(ValueError):
+        parse_motor_folder(folder)
+
+
+def _valid_frame_metadata() -> dict:
+    from duckiebot_analysis.data.frames import SCHEMA_VERSION
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "run": "R5-L-m9_C_b060p040_rep01-03_20261118",
+        "video_file": "R5-L-m9_C_b060p040_rep01-03_20261118.mp4",
+        "video_sha256": "a" * 64,
+        "video_bytes": 1,
+        "width": 1280,
+        "height": 720,
+        "rotation": 0,
+        "time_base": "1/90000",
+        "fps_nominal": 240,
+        "mode": "stand",
+        "marker_colour": "blue",
+        "hub_colour": "yellow",
+        "tracked": "2026-11-18T19:00:00",
+        # Required, but only their presence is checked.
+        **dict.fromkeys(
+            ("camera", "marker_region", "hub_region", "led_grid", "decoder", "tracker"),
+            "x",
+        ),
+    }
+
+
+def test_valid_frame_metadata_passes():
+    from duckiebot_analysis.data.frames import validate_metadata
+
+    validate_metadata(_valid_frame_metadata())
+
+
+@pytest.mark.parametrize(
+    ("key", "value"), [("video_sha256", "a" * 64 + "\n"), ("time_base", "1/90000\n")]
+)
+def test_frame_metadata_with_a_trailing_newline_is_refused(key, value):
+    from duckiebot_analysis.data.frames import validate_metadata
+
+    metadata = _valid_frame_metadata() | {key: value}
+    with pytest.raises(ValueError, match=key):
+        validate_metadata(metadata)
+
+
+@pytest.mark.parametrize(("robot", "ids"), [("r1\n", ("m9",)), ("r1", ("m9\n",))])
+def test_a_folder_part_with_a_newline_is_refused(robot, ids):
+    with pytest.raises(ValueError):
+        motor_folder_name(robot, "left", ids)
+
+
+@_PROPERTY
+@given(
+    st.one_of(
+        st.text(),
+        st.from_regex(r"(left|right|both)(-[a-z0-9_/\\]{0,4}){0,2}\n?", fullmatch=True),
+    )
+)
+def test_check_designation_accepts_exactly_side_and_motor(designation):
+    import re
+
+    from duckiebot_analysis.analysis.case_study_macros import check_designation
+
+    # The designation is written into LaTeX, so only these may pass.
+    valid = re.fullmatch(r"(left|right)(-[a-z0-9]+)?", designation) is not None
+    try:
+        check_designation(designation)
+        accepted = True
+    except ValueError:
+        accepted = False
+    assert accepted == valid
+
+
+@pytest.mark.parametrize(
+    "designation",
+    [
+        "both-m1-m2",
+        "left-m9-m10",
+        "up-m9",
+        "left-M9",
+        "left-m_9",
+        "",
+        "left-m9\n",
+        "left-m9/",
+        "left-a/db17-r1-left",
+        "left-x\\input{evil}/db17-r1-left",
+    ],
+)
+def test_check_designation_refuses_what_no_one_wheel_folder_holds(designation):
+    from duckiebot_analysis.analysis.case_study_macros import check_designation
+
+    with pytest.raises(ValueError):
+        check_designation(designation)
+
+
+@pytest.mark.parametrize(
+    "folder", ["", "data/raw/db17-r5-left-m9", "db17-r1-both-m1-m2", "db17-r5-up-m9"]
+)
+def test_macro_designation_refuses_a_folder_that_is_not_one_wheel(folder):
+    import plot_case_study_csme2026 as script
+
+    with pytest.raises(ValueError):
+        script.macro_designation(folder)
 
 
 def test_figure_methods_reads_no_data_and_writes_no_macros(tmp_path, capsys):

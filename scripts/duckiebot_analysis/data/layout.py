@@ -30,6 +30,7 @@ import io
 import math
 import re
 import tomllib
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -80,7 +81,8 @@ MEASUREMENT_COLUMNS = (
     "notes",
 )
 
-_ROBOT = re.compile(r"^[a-z0-9]+$")
+# \Z, not $, which also matches before a final newline.
+_ROBOT = re.compile(r"^[a-z0-9]+\Z")
 # Any name that claims to be a motor folder, valid or not, so that a misnamed
 # one is reported instead of being taken for an unrelated folder.
 _FOLDER_CLAIM = re.compile(
@@ -89,9 +91,9 @@ _FOLDER_CLAIM = re.compile(
     re.IGNORECASE,
 )
 _FOLDER = re.compile(
-    r"^db17-(?P<robot>[a-z0-9]+)-(?P<motor>left|right|both)(?P<ids>(?:-[a-z0-9]+)*)$"
+    r"^db17-(?P<robot>[a-z0-9]+)-(?P<motor>left|right|both)(?P<ids>(?:-[a-z0-9]+)*)\Z"
 )
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 # ---------------------------------------------------------------- paths
@@ -334,6 +336,25 @@ class RunRecord:
     notes: str | None
 
 
+# Control characters (Cc, which holds tab, \n and \r) and line and paragraph
+# separators (Zl, Zp) break a line; the bidi controls and marks reorder or
+# reverse the text around them in quality.md. Other invisible marks, such as
+# the joiner of emoji, and spaces such as the full-width U+3000 of a Chinese
+# input method stay allowed.
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
+_BIDI_CHARACTERS = frozenset(
+    "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c"
+)
+
+
+def refused_cell_character(value: str) -> str | None:
+    """Return the first line break, control, or bidi character in value, or None."""
+    for c in value:
+        if unicodedata.category(c) in _LINE_BREAKING or c in _BIDI_CHARACTERS:
+            return c
+    return None
+
+
 def read_runs(folder: str | Path) -> list[RunRecord]:
     """Read ``<folder>/runs.csv``.
 
@@ -346,7 +367,17 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
     first: dict[str, int] = {}
     for k, row in enumerate(read_csv_columns(path, RUNS_COLUMNS), 1):
         where = _where(path, k)
+        # A quoted cell may hold a line break, which breaks file names and the
+        # tables of quality.md.
+        for column, value in row.items():
+            bad = refused_cell_character(value or "")
+            if bad is not None:
+                raise ValueError(
+                    f"{where}: {column} must not contain a line break, control, or "
+                    f"bidi character, but holds U+{ord(bad):04X} in {value!r}"
+                )
         run = _required(row, "run", where)
+        video_file = _required(row, "video_file", where)
         if run in first:
             # Re-tracking a video with --force prints a new row for the same run.
             raise ValueError(
@@ -367,7 +398,7 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
         out.append(
             RunRecord(
                 run=run,
-                video_file=_required(row, "video_file", where),
+                video_file=video_file,
                 video_sha256=sha,
                 video_bytes=video_bytes,
                 duration_s=_number(row, "duration_s", where),
