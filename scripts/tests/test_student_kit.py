@@ -1445,8 +1445,42 @@ def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
         assert f"result@StopDuty@{designation}" in path.read_text(encoding="utf-8")
 
 
+@_PROPERTY
+@given(
+    st.one_of(
+        st.text(),
+        st.from_regex(r"(left|right|both)(-[a-z0-9_/\\]{0,4}){0,2}\n?", fullmatch=True),
+    )
+)
+def test_check_designation_accepts_exactly_side_and_motor(designation):
+    import re
+
+    from duckiebot_analysis.analysis.case_study_macros import check_designation
+
+    # The designation is written into LaTeX, so only these may pass.
+    valid = re.fullmatch(r"(left|right)(-[a-z0-9]+)?", designation) is not None
+    try:
+        check_designation(designation)
+        accepted = True
+    except ValueError:
+        accepted = False
+    assert accepted == valid
+
+
 @pytest.mark.parametrize(
-    "designation", ["both-m1-m2", "left-m9-m10", "up-m9", "left-M9", "left-m_9", ""]
+    "designation",
+    [
+        "both-m1-m2",
+        "left-m9-m10",
+        "up-m9",
+        "left-M9",
+        "left-m_9",
+        "",
+        "left-m9\n",
+        "left-m9/",
+        "left-a/db17-r1-left",
+        "left-x\\input{evil}/db17-r1-left",
+    ],
 )
 def test_check_designation_refuses_what_no_one_wheel_folder_holds(designation):
     from duckiebot_analysis.analysis.case_study_macros import check_designation

@@ -97,6 +97,10 @@ def check_designation(designation: str) -> None:
     Raises:
         ValueError: If designation is not <side>-<motor> or <side>.
     """
+    # Letters, digits, and hyphens only, before the folder rule sees it: it is
+    # written into LaTeX, and the rule reads only the last part of a path.
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", designation):
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
     side = designation.split("-", 1)[0]
     try:
         _, parsed = parse_motor_folder(f"db17-r1-{designation}")
