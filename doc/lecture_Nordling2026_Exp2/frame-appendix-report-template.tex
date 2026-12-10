@@ -18,7 +18,7 @@
 % student IDs; folder report_FamilynameYEAR_TwoTitleWords_Group<NN>; pdflatex).
 % Authors by falling contribution and a closing Contributions section with
 % CRediT roles: template update, coordinator 2026-11-12.
-% Content to include: Sam's guide §10. Figures and results.tex: the plot
+% Content to include: Sam's guide §10. Figures and macro files: the plot
 % script's description in the student README (seven figures, numbers as macros). Due 2026-11-26 by PR 2 (user, 2026-11-12).
 \begin{frame}{The report template}{Folder, authors, figures, and numbers}
   \label{app:report-template}
@@ -31,7 +31,7 @@
       \item \textbf{Authors:} every member with student ID, by falling contribution; end with \textbf{Contributions}: each member's CRediT roles.
       \item Keep its sections: Introduction, Theory, Method, Results, Discussion, Conclusions.
       \item Make every figure with your scripts from \texttt{data/raw/}; commit the source, not the PDF.
-      \item Your numbers come as \LaTeX{} macros in \texttt{results.tex}, written by the plot script: put \texttt{\textbackslash input\{results.tex\}} in the report and commit the file with it.
+      \item Your numbers come as \LaTeX{} macros in one file per wheel, such as \texttt{results-left-m9.tex}: \texttt{\textbackslash input} both in the report and commit them with it.
     \end{itemize}
     \column{0.47\textwidth}
     \scriptsize

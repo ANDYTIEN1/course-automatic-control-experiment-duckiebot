@@ -14,14 +14,14 @@
 % - end each answer by inviting the student to ask a further question.
 % frame-report-latex.tex — Getting started with the report in LaTeX (20:30–21:30), presented
 % Template: the example report in the student repository's doc/ (folder
-% report_FamilynameYEAR_TwoTitleWords_Group<NN>); results.tex written by the
+% report_FamilynameYEAR_TwoTitleWords_Group<NN>); macro files written by the
 % plot script (student README); compiling: README "Appendix: compiling LaTeX",
 % or Overleaf. Authors and CRediT roles: frame-appendix-report-template.
 \begin{frame}{Getting started with the report}{One report per group, in \LaTeX{}, from the template}
   \small
   \begin{enumerate}\setlength{\itemsep}{8pt}
     \item \alert{Copy the template folder} in \texttt{doc/} to \texttt{report\_FamilynameYEAR\_TwoTitleWords\_Group<NN>}; keep its sections.
-    \item Your numbers come as \alert{macros} in \texttt{results.tex}, written by the plot script: \texttt{\textbackslash input\{results.tex\}} and commit the file with the report.
+    \item Your numbers come as \alert{macros}, such as \texttt{\textbackslash result\{StartDuty\}\{left-m9\}}, in one file per wheel, such as \texttt{results-left-m9.tex}, written by the plot script: \texttt{\textbackslash input} both and commit them with the report.
     \item Compile on your laptop (README: \emph{Appendix: compiling \LaTeX}) or on \alert{Overleaf}, also on an iPad.
   \end{enumerate}
 
