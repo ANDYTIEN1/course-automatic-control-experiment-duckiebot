@@ -390,17 +390,64 @@ def test_read_runs_rejects_a_hash_with_a_trailing_newline(tmp_path):
         read_runs(tmp_path)
 
 
-@pytest.mark.parametrize("column", ["run", "video_file"])
-def test_read_runs_rejects_a_line_break_in_a_name(tmp_path, column):
+def _runs_row(**cells: str) -> str:
+    """Return one runs.csv data row, with the given cells replacing the defaults."""
+    import csv
+    import io
+
+    run = "R5-L-m9_C_b060p040_20261024_113544"
+    row = {
+        "run": run,
+        "video_file": f"{run}.mp4",
+        "video_sha256": "0" * 64,
+        "video_bytes": "1",
+        "duration_s": "1",
+        "resolution": "1280x720",
+        "fps_nominal": "240",
+        "mode": "stand",
+        "experiment": "C",
+        "sync": "",
+        "pi_log": "",
+        "trials": "",
+        "notes": "",
+    } | cells
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerow(row.values())
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "column", ["run", "video_file", "experiment", "pi_log", "notes"]
+)
+@pytest.mark.parametrize("bad", ["\n", "\r\n", "\r", " ", "\t"])
+def test_read_runs_rejects_a_line_break_in_a_cell(tmp_path, column, bad):
     from duckiebot_analysis.data.layout import read_runs
 
-    run, sha = "R5-L-m9_C_b060p040_20261024_113544", "0" * 64
-    cells = {"run": run, "video_file": f"{run}.mp4"}
-    cells[column] = f'"{cells[column]}\n"'
-    row = f"{cells['run']},{cells['video_file']},{sha},1,1,1280x720,240,stand,C,,,,\n"
+    row = _runs_row(**{column: f"C{bad}x"})
     (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
-    with pytest.raises(ValueError, match=column):
+    with pytest.raises(ValueError, match=f"{column} must not contain a line break"):
         read_runs(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "run", ["trials", "a/b", " R5-L-m9_C", "R5-L-m9_C ", "..", "."]
+)
+def test_read_runs_rejects_a_run_that_is_no_file_stem(tmp_path, run):
+    from duckiebot_analysis.data.layout import read_runs
+
+    row = _runs_row(run=run)
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    with pytest.raises(ValueError, match="run must be"):
+        read_runs(tmp_path)
+
+
+def test_read_runs_accepts_a_plain_row(tmp_path):
+    from duckiebot_analysis.data.layout import read_runs
+
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + _runs_row(), encoding="utf-8")
+    assert [r.run for r in read_runs(tmp_path)] == [
+        "R5-L-m9_C_b060p040_20261024_113544"
+    ]
 
 
 def test_read_runs_rejects_a_run_listed_twice(tmp_path):

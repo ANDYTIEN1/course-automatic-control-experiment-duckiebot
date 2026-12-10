@@ -347,12 +347,23 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
     first: dict[str, int] = {}
     for k, row in enumerate(read_csv_columns(path, RUNS_COLUMNS), 1):
         where = _where(path, k)
+        # A quoted cell may hold a line break, which breaks file names and the
+        # tables of quality.md; a tab or other control character does too.
+        for column, value in row.items():
+            if value and not value.isprintable():
+                raise ValueError(
+                    f"{where}: {column} must not contain a line break, tab, or "
+                    f"other non-printable character, got {value!r}"
+                )
         run = _required(row, "run", where)
+        # The run names its files, such as frames/<run>.parquet, next to
+        # trials.parquet in data/processed/.
+        if Path(run).name != run or run != run.strip() or run in (".", "..", "trials"):
+            raise ValueError(
+                f"{where}: run must be a file name without a folder or surrounding "
+                f"spaces, and not trials, got {run!r}"
+            )
         video_file = _required(row, "video_file", where)
-        # A quoted cell may hold a line break, which no run or file name has.
-        for column, name in (("run", run), ("video_file", video_file)):
-            if "\n" in name or "\r" in name:
-                raise ValueError(f"{where}: {column} must not contain a line break")
         if run in first:
             # Re-tracking a video with --force prints a new row for the same run.
             raise ValueError(
