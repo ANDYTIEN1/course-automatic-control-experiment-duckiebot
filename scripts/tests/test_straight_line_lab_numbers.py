@@ -89,6 +89,20 @@ def test_committed_macros_equal_script_output(tmp_path: Path) -> None:
     assert (tmp_path / name).read_text() == (DECK / name).read_text()
 
 
+def test_macro_file_states_the_ai_policy_and_no_staff_path(tmp_path: Path) -> None:
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from duckiebot_analysis.ai_policy import commented
+
+    _load().main(tmp_path)
+    text = (tmp_path / "data-drift-numbers.tex").read_text(encoding="utf-8")
+    assert text.startswith("\n".join(commented("%")) + "\n")
+    # Students have this repository only, not the article's folder.
+    assert "article_Saloni2026" not in text
+    assert "doc/lecture_Nordling2026_Exp2/data-article-results.tex" in text
+
+
 # Sensor and robot numbers, from the HC-SR04 and R6 measurements of the
 # teaching assistant: one ping every 60 ms, a median of the last 3 pings,
 # d_ref = 300 mm, median bias <= 10 mm + 1 %, robust sigma <= 5 mm + 0.5 %,
