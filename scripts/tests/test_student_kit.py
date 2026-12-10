@@ -419,7 +419,10 @@ def _runs_row(**cells: str) -> str:
 @pytest.mark.parametrize(
     "column", ["run", "video_file", "experiment", "pi_log", "notes"]
 )
-@pytest.mark.parametrize("bad", ["\n", "\r\n", "\r", " ", "\t", "\x00"])
+@pytest.mark.parametrize(
+    "bad",
+    ["\n", "\r\n", "\r", "\u2028", "\u2029", "\x85", "\t", "\x00", "\x7f", "\u202e"],
+)
 def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, bad):
     from duckiebot_analysis.data.layout import read_runs
 
@@ -523,10 +526,13 @@ _STARTS = st.datetimes(
 def test_breaks_a_line_finds_every_line_break_and_control(value):
     from duckiebot_analysis.data.layout import breaks_a_line
 
-    if breaks_a_line(value):
-        assert any(unicodedata.category(c) in ("Cc", "Zl", "Zp", "Cs") for c in value)
-    else:
-        assert len(value.splitlines()) <= 1 and "\t" not in value
+    # The requirement: refuse every control character, line or paragraph
+    # separator, and bidi control, and nothing else.
+    bidi = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+    refused = [
+        c for c in value if unicodedata.category(c) in ("Cc", "Zl", "Zp") or c in bidi
+    ]
+    assert breaks_a_line(value) == bool(refused)
 
 
 @_PROPERTY

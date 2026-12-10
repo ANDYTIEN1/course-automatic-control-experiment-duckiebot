@@ -336,15 +336,20 @@ class RunRecord:
     notes: str | None
 
 
-# Control characters (Cc, which holds tab, \n and \r), line and paragraph
-# separators (Zl, Zp), and lone surrogates (Cs); spaces such as the full-width
-# U+3000 of a Chinese input method stay allowed.
-_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp", "Cs"})
+# Control characters (Cc, which holds tab, \n and \r) and line and paragraph
+# separators (Zl, Zp) break a line; the bidi embedding, override, and isolate
+# controls reverse the text after them in quality.md. Other invisible marks,
+# such as the joiner of emoji, and spaces such as the full-width U+3000 of a
+# Chinese input method stay allowed.
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
+_BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
 
 def breaks_a_line(value: str) -> bool:
-    """Return whether value holds a line break or another control character."""
-    return any(unicodedata.category(c) in _LINE_BREAKING for c in value)
+    """Return whether value holds a line break, control, or bidi control."""
+    return any(
+        unicodedata.category(c) in _LINE_BREAKING or c in _BIDI_CONTROLS for c in value
+    )
 
 
 def read_runs(folder: str | Path) -> list[RunRecord]:
