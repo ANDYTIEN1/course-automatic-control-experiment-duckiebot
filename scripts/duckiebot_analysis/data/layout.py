@@ -348,6 +348,11 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
     for k, row in enumerate(read_csv_columns(path, RUNS_COLUMNS), 1):
         where = _where(path, k)
         run = _required(row, "run", where)
+        video_file = _required(row, "video_file", where)
+        # A quoted cell may hold a line break, which no run or file name has.
+        for column, name in (("run", run), ("video_file", video_file)):
+            if "\n" in name or "\r" in name:
+                raise ValueError(f"{where}: {column} must not contain a line break")
         if run in first:
             # Re-tracking a video with --force prints a new row for the same run.
             raise ValueError(
@@ -368,7 +373,7 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
         out.append(
             RunRecord(
                 run=run,
-                video_file=_required(row, "video_file", where),
+                video_file=video_file,
                 video_sha256=sha,
                 video_bytes=video_bytes,
                 duration_s=_number(row, "duration_s", where),

@@ -390,6 +390,19 @@ def test_read_runs_rejects_a_hash_with_a_trailing_newline(tmp_path):
         read_runs(tmp_path)
 
 
+@pytest.mark.parametrize("column", ["run", "video_file"])
+def test_read_runs_rejects_a_line_break_in_a_name(tmp_path, column):
+    from duckiebot_analysis.data.layout import read_runs
+
+    run, sha = "R5-L-m9_C_b060p040_20261024_113544", "0" * 64
+    cells = {"run": run, "video_file": f"{run}.mp4"}
+    cells[column] = f'"{cells[column]}\n"'
+    row = f"{cells['run']},{cells['video_file']},{sha},1,1,1280x720,240,stand,C,,,,\n"
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    with pytest.raises(ValueError, match=column):
+        read_runs(tmp_path)
+
+
 def test_read_runs_rejects_a_run_listed_twice(tmp_path):
     from duckiebot_analysis.data.layout import read_runs
 
