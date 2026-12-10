@@ -5,7 +5,7 @@
 **Before this README:** the robot must be set up once with [../INITIAL_SETUP.md](../INITIAL_SETUP.md) (network, packages, scripts in `~/exp3_4` on the Pi, motor mapping verified, sensor checked).
 This file has only the commands of the experiment itself.
 
-Course policy on AI use: as in the task description. Ask about one step at a time, and do each step yourself.
+Course policy on AI use: as in the [task description](../../doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/lab-experiment3-4-instructions.md). Ask about one step at a time, and do each step yourself.
 
 ---
 
@@ -45,7 +45,7 @@ A positive m (right wheel faster) turns the robot to the left.
 |---|---|---|
 | `<ROBOT>` | Robot name | `R6` |
 | `<SIDE>` | Side of the robot where the sensor and the wall are, `L` or `R` | `L` |
-| `<DATE>` | Date of the session, `YYYYMMDD` | `20261211` |
+| `<DATE>` | Date of the session, `YYYYMMDD` | `20261210` |
 | `<NN>` | Run number, two digits | `01` |
 | `<user>`, `<robot-ip>` | Login of the Pi | |
 | `<BASE>` | Task 2: duty of the wheel **away from** the wall | `0.60` |
@@ -55,7 +55,7 @@ A positive m (right wheel faster) turns the robot to the left.
 | `<B_M>` | Wheelbase b in m, between the wheel contact points | `0.10` |
 | `<L_M>` | Distance l of the sensor face ahead of the wheel axle, in m | `0.05` |
 
-Name every run `<ROBOT>_<TASK>_run<NN>_<DATE>`, for example `R6_T1_run01_20261211`, and use that name as the output folder.
+Name every run `<ROBOT>_<TASK>_run<NN>_<DATE>`, for example `R6_T1_run01_20261210`, and use that name as the output folder.
 The same name is then used on the Pi, on the laptop and in the report.
 
 ## 4. Before the session (at home, on paper)
@@ -160,7 +160,7 @@ The `trim` column of the CSV records every change.
 
 Example (R6, wall on the left, model duties left 0.673, right 0.60):
 ```bash
-python3 wall_experiment.py manual --robot R6 --wall-side L --base 0.60 --trim0 0.073 --max-time 5 --out ~/exp3_4/wall/R6_T2_run01_20261211
+python3 wall_experiment.py manual --robot R6 --wall-side L --base 0.60 --trim0 0.073 --max-time 5 --out ~/exp3_4/wall/R6_T2_run01_20261210
 ```
 
 ### 5.5 Copy the data to the laptop (laptop)
@@ -223,8 +223,8 @@ The discussion (section 6) is written once, at the end, comparing all three task
 |---|---|
 | The run does not start | The distance is not within 300 ± 10 mm or not steady for 3 s. Hold the robot still and parallel |
 | `far` or `near` after under 1 s | The robot was not parallel at the start, or the mismatch is large. Check the start, then keep the run |
-| `sensor_lost` (no echo) | The robot turned more than the sensor's working angle (about 15°) away from square. Keep the run; shorten `<MAXT>` |
+| `sensor_lost` (no echo) | The robot turned too far away from square to the wall (the datasheet's beam angle is about 15°). Keep the run; shorten `<MAXT>` |
 | `timeout` | The run reached `<MAXT>` seconds: normal for a good Task 2 run on a short track |
-| Many readings of 70–90 mm | Ghost echoes from the floor or chassis. The script ignores readings below 100 mm; tilt the sensor up slightly if they are frequent |
+| Many readings of 69–85 mm | Ghost echoes from the floor or chassis. The script ignores readings below 100 mm; tilt the sensor up slightly if they are frequent |
 | Warning "mapping not verified" | Do step 6 of [../INITIAL_SETUP.md](../INITIAL_SETUP.md) before trusting left and right |
 | The motors don't turn | `sudo systemctl stop cherry` |
