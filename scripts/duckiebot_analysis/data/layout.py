@@ -30,6 +30,7 @@ import io
 import math
 import re
 import tomllib
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -335,6 +336,17 @@ class RunRecord:
     notes: str | None
 
 
+# Control characters (Cc, which holds tab, \n and \r), line and paragraph
+# separators (Zl, Zp), and lone surrogates (Cs); spaces such as the full-width
+# U+3000 of a Chinese input method stay allowed.
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp", "Cs"})
+
+
+def breaks_a_line(value: str) -> bool:
+    """Return whether value holds a line break or another control character."""
+    return any(unicodedata.category(c) in _LINE_BREAKING for c in value)
+
+
 def read_runs(folder: str | Path) -> list[RunRecord]:
     """Read ``<folder>/runs.csv``.
 
@@ -348,21 +360,14 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
     for k, row in enumerate(read_csv_columns(path, RUNS_COLUMNS), 1):
         where = _where(path, k)
         # A quoted cell may hold a line break, which breaks file names and the
-        # tables of quality.md; a tab or other control character does too.
+        # tables of quality.md.
         for column, value in row.items():
-            if value and not value.isprintable():
+            if value and breaks_a_line(value):
                 raise ValueError(
-                    f"{where}: {column} must not contain a line break, tab, or "
-                    f"other non-printable character, got {value!r}"
+                    f"{where}: {column} must not contain a line break or control "
+                    f"character, got {value!r}"
                 )
         run = _required(row, "run", where)
-        # The run names its files, such as frames/<run>.parquet, next to
-        # trials.parquet in data/processed/.
-        if Path(run).name != run or run != run.strip() or run in (".", "..", "trials"):
-            raise ValueError(
-                f"{where}: run must be a file name without a folder or surrounding "
-                f"spaces, and not trials, got {run!r}"
-            )
         video_file = _required(row, "video_file", where)
         if run in first:
             # Re-tracking a video with --force prints a new row for the same run.

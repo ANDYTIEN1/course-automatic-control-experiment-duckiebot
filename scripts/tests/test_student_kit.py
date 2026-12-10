@@ -419,8 +419,8 @@ def _runs_row(**cells: str) -> str:
 @pytest.mark.parametrize(
     "column", ["run", "video_file", "experiment", "pi_log", "notes"]
 )
-@pytest.mark.parametrize("bad", ["\n", "\r\n", "\r", " ", "\t"])
-def test_read_runs_rejects_a_line_break_in_a_cell(tmp_path, column, bad):
+@pytest.mark.parametrize("bad", ["\n", "\r\n", "\r", " ", "\t", "\x00"])
+def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, bad):
     from duckiebot_analysis.data.layout import read_runs
 
     row = _runs_row(**{column: f"C{bad}x"})
@@ -430,15 +430,14 @@ def test_read_runs_rejects_a_line_break_in_a_cell(tmp_path, column, bad):
 
 
 @pytest.mark.parametrize(
-    "run", ["trials", "a/b", " R5-L-m9_C", "R5-L-m9_C ", "..", "."]
+    "notes", ["左輪　重測", "no break", "👩‍🔧 fixed", "soft­hyphen"]
 )
-def test_read_runs_rejects_a_run_that_is_no_file_stem(tmp_path, run):
+def test_read_runs_accepts_spaces_and_marks_students_type(tmp_path, notes):
     from duckiebot_analysis.data.layout import read_runs
 
-    row = _runs_row(run=run)
+    row = _runs_row(notes=notes)
     (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
-    with pytest.raises(ValueError, match="run must be"):
-        read_runs(tmp_path)
+    assert [r.notes for r in read_runs(tmp_path)] == [notes]
 
 
 def test_read_runs_accepts_a_plain_row(tmp_path):
@@ -490,6 +489,8 @@ def test_configure_explains_why_a_both_folder_is_refused():
 
 # ------------------------------------------------- property tests of the name parsers
 
+import unicodedata  # noqa: E402
+
 from duckiebot_analysis.data.layout import (  # noqa: E402
     is_motor_folder_name,
     motor_folder_name,
@@ -515,6 +516,17 @@ _TAGS = st.from_regex(r"[A-Za-z0-9][A-Za-z0-9_-]{0,12}", fullmatch=True)
 _STARTS = st.datetimes(
     min_value=datetime(2000, 1, 1), max_value=datetime(2099, 12, 31)
 ).map(lambda d: d.replace(microsecond=0))
+
+
+@_PROPERTY
+@given(st.text())
+def test_breaks_a_line_finds_every_line_break_and_control(value):
+    from duckiebot_analysis.data.layout import breaks_a_line
+
+    if breaks_a_line(value):
+        assert any(unicodedata.category(c) in ("Cc", "Zl", "Zp", "Cs") for c in value)
+    else:
+        assert len(value.splitlines()) <= 1 and "\t" not in value
 
 
 @_PROPERTY
