@@ -127,6 +127,10 @@ def test_configure_points_at_one_motor(tmp_path):
 
 # ------------------------------------------------- case study input checks
 
+# The explicit bidi controls and the implicit marks LRM, RLM, and ALM.
+_BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c")
+
+
 _RUNS_HEADER = (
     "run,video_file,video_sha256,video_bytes,duration_s,resolution,fps_nominal,"
     "mode,experiment,sync,pi_log,trials,notes\n"
@@ -432,10 +436,7 @@ def _runs_row(**cells: str) -> str:
         "\t",
         "\x00",
         "\x7f",
-        "\u202e",
-        "\u202a",
-        "\u2066",
-        "\u200f",
+        *sorted(_BIDI),
     ],
 )
 def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, bad):
@@ -445,7 +446,8 @@ def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, b
     (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
     code = re.escape(f"U+{ord(bad[0]):04X}")  # the first refused character
     with pytest.raises(
-        ValueError, match=f"{column} must not contain a line break.*{code}"
+        ValueError,
+        match=f"{column} must not contain a line break, control, or bidi.*{code}",
     ):
         read_runs(tmp_path)
 
@@ -539,21 +541,17 @@ _STARTS = st.datetimes(
 ).map(lambda d: d.replace(microsecond=0))
 
 
-# The explicit bidi controls and the implicit marks LRM, RLM, and ALM.
-_BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c")
-
-
 @_PROPERTY
 @given(st.text(alphabet=st.one_of(st.characters(), st.sampled_from(sorted(_BIDI)))))
-def test_breaks_a_line_finds_every_line_break_and_control(value):
-    from duckiebot_analysis.data.layout import breaks_a_line
+def test_refused_cell_character_finds_every_refused_character(value):
+    from duckiebot_analysis.data.layout import refused_cell_character
 
     # The requirement: refuse every control character, line or paragraph
     # separator, and bidi control, and nothing else.
     refused = [
         c for c in value if unicodedata.category(c) in ("Cc", "Zl", "Zp") or c in _BIDI
     ]
-    assert breaks_a_line(value) == bool(refused)
+    assert refused_cell_character(value) == (refused[0] if refused else None)
 
 
 @_PROPERTY

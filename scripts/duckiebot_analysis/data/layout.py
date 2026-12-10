@@ -342,22 +342,17 @@ class RunRecord:
 # the joiner of emoji, and spaces such as the full-width U+3000 of a Chinese
 # input method stay allowed.
 _LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
-BIDI_CONTROLS = frozenset(
+_BIDI_CHARACTERS = frozenset(
     "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c"
 )
 
 
-def line_breaking_character(value: str) -> str | None:
+def refused_cell_character(value: str) -> str | None:
     """Return the first line break, control, or bidi character in value, or None."""
     for c in value:
-        if unicodedata.category(c) in _LINE_BREAKING or c in BIDI_CONTROLS:
+        if unicodedata.category(c) in _LINE_BREAKING or c in _BIDI_CHARACTERS:
             return c
     return None
-
-
-def breaks_a_line(value: str) -> bool:
-    """Return whether value holds a line break, control, or bidi character."""
-    return line_breaking_character(value) is not None
 
 
 def read_runs(folder: str | Path) -> list[RunRecord]:
@@ -375,11 +370,11 @@ def read_runs(folder: str | Path) -> list[RunRecord]:
         # A quoted cell may hold a line break, which breaks file names and the
         # tables of quality.md.
         for column, value in row.items():
-            bad = line_breaking_character(value or "")
+            bad = refused_cell_character(value or "")
             if bad is not None:
                 raise ValueError(
-                    f"{where}: {column} must not contain a line break or control "
-                    f"character, but holds U+{ord(bad):04X} in {value!r}"
+                    f"{where}: {column} must not contain a line break, control, or "
+                    f"bidi character, but holds U+{ord(bad):04X} in {value!r}"
                 )
         run = _required(row, "run", where)
         video_file = _required(row, "video_file", where)
