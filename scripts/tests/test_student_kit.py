@@ -1448,11 +1448,54 @@ def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
 
 
 @pytest.mark.parametrize(
-    "folder", ["db17-r1-left-m9\n", "db17-r1\n-left-m9", "db17-r1-left-m9\n\n"]
+    "folder", ["db17-r1-left-m9\n", "db17-r1-both-m9-m10\n", "db17-r1-left\n"]
 )
 def test_a_folder_name_with_a_newline_is_refused(folder):
     with pytest.raises(ValueError):
         parse_motor_folder(folder)
+
+
+def _valid_frame_metadata() -> dict:
+    from duckiebot_analysis.data.frames import SCHEMA_VERSION
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "run": "R5-L-m9_C_b060p040_rep01-03_20261118",
+        "video_file": "R5-L-m9_C_b060p040_rep01-03_20261118.mp4",
+        "video_sha256": "a" * 64,
+        "video_bytes": 1,
+        "width": 1280,
+        "height": 720,
+        "rotation": 0,
+        "time_base": "1/90000",
+        "fps_nominal": 240,
+        "mode": "stand",
+        "marker_colour": "blue",
+        "hub_colour": "yellow",
+        "tracked": "2026-11-18T19:00:00",
+        # Required, but only their presence is checked.
+        **dict.fromkeys(
+            ("camera", "marker_region", "hub_region", "led_grid", "decoder", "tracker"),
+            "x",
+        ),
+    }
+
+
+def test_valid_frame_metadata_passes():
+    from duckiebot_analysis.data.frames import validate_metadata
+
+    validate_metadata(_valid_frame_metadata())
+
+
+@pytest.mark.parametrize(
+    ("key", "value"), [("video_sha256", "a" * 64 + "\n"), ("time_base", "1/90000\n")]
+)
+def test_frame_metadata_with_a_trailing_newline_is_refused(key, value):
+    from duckiebot_analysis.data.frames import validate_metadata
+
+    metadata = _valid_frame_metadata() | {key: value}
+    with pytest.raises(ValueError, match=key):
+        validate_metadata(metadata)
 
 
 @pytest.mark.parametrize(("robot", "ids"), [("r1\n", ("m9",)), ("r1", ("m9\n",))])

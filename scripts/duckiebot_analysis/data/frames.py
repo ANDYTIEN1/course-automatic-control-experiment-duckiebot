@@ -98,8 +98,9 @@ REQUIRED_METADATA_KEYS: tuple[str, ...] = (
     "tracked",
 )
 
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_FRACTION = re.compile(r"^[1-9]\d*/[1-9]\d*$")
+# \Z, not $, which also matches before a final newline.
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
+_FRACTION = re.compile(r"^[1-9]\d*/[1-9]\d*\Z")
 
 
 def _is_int(value: Any) -> bool:
