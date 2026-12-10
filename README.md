@@ -1,8 +1,8 @@
 ---
 title: "course-automatic-control-experiment-duckiebot"
 author: "Torbjörn E. M. Nordling"
-date: "2026-12-07"
-version: "0.4"
+date: "2026-12-10"
+version: "0.5"
 license: "CC-BY-4.0"
 purpose: "Instructions, analysis code, and report template for Experiment 2, and the groups' data and reports."
 type: "student"
@@ -134,7 +134,8 @@ For the right wheel, replace each value of the left column with the value in the
 | Motor folder | `db17-r5-left-m9` | `db17-r5-right-m10` |
 | E1 video name | `R5-L-m9_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` | `R5-R-m10_A_sweep_dense_forward-backward_010to036by020_rep01_<YYYYMMDD>` |
 | E2 video name | `R5-L-m9_C_b060p040_rep01-03_<YYYYMMDD>` | `R5-R-m10_C_b060p040_rep01-03_<YYYYMMDD>` |
-| Macro file of the figures | `results.tex` | `results-right.tex` |
+| Macro file of the figures | `results-left-m9.tex` | `results-right-m10.tex` |
+| Number in the report | `\result{StartDuty}{left-m9}` | `\result{StartDuty}{right-m10}` |
 | Figure in the report's `figures/` | `fig-small-duty-left-m9.pdf` | `fig-small-duty-right-m10.pdf` |
 
 Copy the video names exactly:
@@ -585,7 +586,7 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    python scripts/plot_case_study_csme2026.py --data data \
        --folder db17-r5-left-m9 --figure small-duty \
        --figures build/figures/db17-r5-left-m9 \
-       --macros doc/report_Andersson2026_WheelDynamics_Group03/results.tex
+       --macros doc/report_Andersson2026_WheelDynamics_Group03/results-left-m9.tex
    ```
 
    Repeat it with `--figure step-06`, `step-10`, `hysteresis`, and `rest-noise`:
@@ -616,20 +617,21 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
      python scripts/plot_case_study_csme2026.py --data data \
          --folder db17-r5-left-m9 --figure wheel-overlay \
          --wheel-frames build/wheel_frames/db17-r5-left-m9 \
-         --figures build/figures/db17-r5-left-m9 \
-         --macros doc/report_Andersson2026_WheelDynamics_Group03/results.tex
+         --figures build/figures/db17-r5-left-m9
      ```
 
      Give each wheel its own `--out` and `--wheel-frames` folder, so that the second wheel does not overwrite the first.
+     This figure writes no macro file.
 
-   `methods` draws a schematic of the method, the same for every group, from no data, so it writes no `results.tex`.
+   `methods` draws a schematic of the method, the same for every group, from no data, so it writes no macro file.
 
-   `results.tex` holds every number as a LaTeX macro:
-   `\input{results.tex}` in the preamble of your report lets you write `\StartDuty` in the text, so the text always matches the data;
-   write a macro that contains `\pm` inside `$...$`.
-   The script writes the same macro names, such as `\Gain`, for each wheel, so the right wheel needs its own macro file, `results-right.tex`.
-   Do not `\input` both files in one report, because LaTeX stops with an "already defined" error;
-   ask a teaching assistant how the report should name the second wheel's numbers.
+   The macro file holds every number of one motor folder as a LaTeX macro, named by the quantity and by the side and motor of the folder's name in `data/raw/`, such as `left-m9`.
+   Give each wheel its own macro file, named as in [Left and right wheel](#left-and-right-wheel);
+   a second run into the same file replaces the first wheel's numbers.
+   `\input{results-left-m9.tex}` and `\input{results-right-m10.tex}` in the preamble of your report let you write `\result{StartDuty}{left-m9}` and `\result{StartDuty}{right-m10}` in the text, so the text always matches the data.
+   Each macro file defines one quantity per line, such as `result@StartDuty@left-m9`;
+   a misspelt quantity or motor stops LaTeX with an error that names it.
+   Write a number that contains `\pm` inside `$...$`.
 
    Copy the figures your report uses into its `figures/` folder.
    The script gives each wheel's figures the same names, so rename every figure as you copy it:
@@ -648,7 +650,7 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
 
 If you have time, test the model yourself:
 
-- Fit G and τ to one repetition of the step from 0 to 0.6 yourself, with `scipy.optimize.curve_fit` on the processed data, and compare them with the numbers in `results.tex`.
+- Fit G and τ to one repetition of the step from 0 to 0.6 yourself, with `scipy.optimize.curve_fit` on the processed data, and compare them with the numbers in your macro file.
 - Plot the residuals of your fit, and of a fit to the step from 0.6 to 1.0.
   Are they random, or do they show a pattern, and what does that say about the first-order model?
 
@@ -837,8 +839,8 @@ For example, `doc/report_Andersson2026_WheelDynamics_Group03/`:
 doc/report_Andersson2026_WheelDynamics_Group03/
 ├── main.tex
 ├── references.bib
-├── results.tex
-├── results-right.tex
+├── results-left-m9.tex
+├── results-right-m10.tex
 └── figures/
     ├── fig-step-06-left-m9.pdf
     └── fig-step-06-right-m10.pdf
@@ -909,8 +911,8 @@ Commit the LaTeX source, the bibliography, the macro files, and the figures, by 
 ```bash
 git add doc/report_Andersson2026_WheelDynamics_Group03/main.tex
 git add doc/report_Andersson2026_WheelDynamics_Group03/references.bib
-git add doc/report_Andersson2026_WheelDynamics_Group03/results.tex
-git add doc/report_Andersson2026_WheelDynamics_Group03/results-right.tex
+git add doc/report_Andersson2026_WheelDynamics_Group03/results-left-m9.tex
+git add doc/report_Andersson2026_WheelDynamics_Group03/results-right-m10.tex
 git add doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-step-06-left-m9.pdf
 git add doc/report_Andersson2026_WheelDynamics_Group03/figures/fig-step-06-right-m10.pdf
 git commit -m "Add the group report"
@@ -1029,7 +1031,7 @@ Instead of steps 4 and 5:
 7. To answer a review, open the file on your branch, tap the pencil to edit it, or upload a file with the same name to replace it, and commit to the same branch.
 
 For the report, write and compile on Overleaf in Safari ([Compiling LaTeX](#appendix-compiling-latex)).
-Then upload `main.tex`, `references.bib`, `results.tex`, `results-right.tex`, and the figures to your report folder on the branch `group03-report`.
+Then upload `main.tex`, `references.bib`, both macro files, and the figures to your report folder on the branch `group03-report`.
 If you make that branch yourself, first click **Sync fork** on your fork after the data pull request is merged, so that the fork holds the data.
 
 **With an app.**
@@ -1047,7 +1049,7 @@ Each mistake links to the step that prevents it.
 4. Leaving the lab without copying the Pi logs: they are on the robot, and you need its Wi-Fi ([In the lab](#in-the-lab-run-the-experiment), step 6).
 5. Sending videos through a messaging app, or renaming a video after tracking it ([In the lab](#in-the-lab-run-the-experiment), step 7).
 6. A trial without a video in `trials.csv`, which stops step 3 of the analysis ([In the lab](#in-the-lab-run-the-experiment), step 5).
-7. Writing both wheels' numbers into one `results.tex` ([From video to figures](#from-video-to-figures), step 4).
+7. Writing both wheels' numbers into one macro file ([From video to figures](#from-video-to-figures), step 4).
 8. Using `git add .` or `git add -A` ([step 5](#5-hand-in-the-data-pull-request-1)).
 9. Committing to `main`, or opening a new pull request instead of pushing to the old branch ([step 6](#6-answer-the-review)).
 10. Opening the report pull request before the data pull request is merged ([step 7](#7-hand-in-the-report-pull-request-2)).
@@ -1068,7 +1070,7 @@ Each mistake links to the step that prevents it.
 | `scripts/track_video.py` | Step 2: tracks the marker, hub, and sync LED in one video and writes its frame table `frames/<run>.parquet`; prints the row for `runs.csv`. |
 | `scripts/process_raw.py` | Step 3: synchronises the Pi command log with the video through the LED and computes wheel angle, speed, acceleration, and input, with uncertainty, into `data/processed/`. |
 | `scripts/quality_report.py` | Step 3: writes `quality.md` in the motor folders you name, with the checks, warnings, and recommendations. |
-| `scripts/plot_case_study_csme2026.py` | Step 4: fits the models, draws one figure at a time with `--figure` (small duty, step to 0.6, step to 1.0, hysteresis, rest noise, methods, wheel overlay), and writes the numbers as LaTeX macros in `results.tex`. |
+| `scripts/plot_case_study_csme2026.py` | Step 4: fits the models, draws one figure at a time with `--figure` (small duty, step to 0.6, step to 1.0, hysteresis, rest noise, methods, wheel overlay), and writes the numbers as LaTeX macros, read as `\result{<quantity>}{<side>-<motor>}`, into the file named by `--macros`. |
 | `scripts/select_wheel_frames.py` | Step 4, optional, before the figures: picks the video frames shown in the wheel-overlay figure. |
 | `scripts/duckiebot_analysis/` | The library the scripts import: `tracking/` (video and blob tracking), `data/` (file formats and Pi logs), `analysis/` (angle, sync, processing, quality, case study), `models/`, and `visualization/` (figures). |
 | `scripts/tests/` | Tests of the scripts; `pytest scripts/tests` checks your installation. |

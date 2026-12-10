@@ -1,8 +1,8 @@
 ---
 title: "Experiment 2 - Glossary"
 author: "Torbjörn E. M. Nordling"
-date: "2026-12-07"
-version: "0.2"
+date: "2026-12-10"
+version: "0.3"
 license: "CC-BY-4.0"
 purpose: "Plain-English meanings of the words used in the lecture, the README, and the scripts of Experiment 2."
 ---
@@ -80,5 +80,6 @@ The lecture and the README use them without explaining them again.
 - **Frame table:** the table the tracker makes from a video, with the positions of the marker, the hub, and the LED in every frame.
 - **Parquet:** a compact file format for tables, used for the frame tables and the processed data.
 - **Pipeline:** the chain of scripts that turns videos and Pi logs into figures and numbers, run one step at a time.
-- **Macro:** a LaTeX command, such as `\StartDuty`, that the figure script defines to hold a measured number, so the text of the report always matches the data.
+- **Macro:** a LaTeX command that the figure script defines to hold a measured number, so the text of the report always matches the data;
+  you write a number of motor m9 on the left wheel as `\result{StartDuty}{left-m9}`.
 - **Repository, fork, branch, commit, pull request:** see [Step by step](README.md#step-by-step-accounts-tools-and-hand-in) in the README.
