@@ -80,7 +80,8 @@ MEASUREMENT_COLUMNS = (
     "notes",
 )
 
-_ROBOT = re.compile(r"^[a-z0-9]+$")
+# \Z, not $, which also matches before a final newline.
+_ROBOT = re.compile(r"^[a-z0-9]+\Z")
 # Any name that claims to be a motor folder, valid or not, so that a misnamed
 # one is reported instead of being taken for an unrelated folder.
 _FOLDER_CLAIM = re.compile(
@@ -89,7 +90,7 @@ _FOLDER_CLAIM = re.compile(
     re.IGNORECASE,
 )
 _FOLDER = re.compile(
-    r"^db17-(?P<robot>[a-z0-9]+)-(?P<motor>left|right|both)(?P<ids>(?:-[a-z0-9]+)*)$"
+    r"^db17-(?P<robot>[a-z0-9]+)-(?P<motor>left|right|both)(?P<ids>(?:-[a-z0-9]+)*)\Z"
 )
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 

@@ -429,7 +429,9 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 # No example database, so that a test run writes nothing outside scripts/.
-_PROPERTY = settings(database=None, max_examples=300)
+# No time limit per example: the first example may import Matplotlib and
+# build its font cache.
+_PROPERTY = settings(database=None, max_examples=300, deadline=None)
 _MOTOR_IDS = st.integers(1, 16).map(lambda k: f"m{k}")
 _LABELS = st.one_of(
     st.tuples(st.sampled_from("LR"), _MOTOR_IDS).map(lambda x: f"{x[0]}-{x[1]}"),
@@ -1443,6 +1445,20 @@ def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
         path = Path(folder) / "results.tex"
         write_macros(path, {"StopDuty": "0.10"}, "test", designation)
         assert f"result@StopDuty@{designation}" in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "folder", ["db17-r1-left-m9\n", "db17-r1\n-left-m9", "db17-r1-left-m9\n\n"]
+)
+def test_a_folder_name_with_a_newline_is_refused(folder):
+    with pytest.raises(ValueError):
+        parse_motor_folder(folder)
+
+
+@pytest.mark.parametrize(("robot", "ids"), [("r1\n", ("m9",)), ("r1", ("m9\n",))])
+def test_a_folder_part_with_a_newline_is_refused(robot, ids):
+    with pytest.raises(ValueError):
+        motor_folder_name(robot, "left", ids)
 
 
 @_PROPERTY
