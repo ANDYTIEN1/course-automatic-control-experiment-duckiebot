@@ -633,7 +633,12 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    a misspelt quantity or motor stops LaTeX with an error that names it.
    Write a number that contains `\pm` inside `$...$`.
    Keep such a number out of headings, because the PDF bookmark of a heading drops the `\pm`.
-   If your report inputs `results.tex` or `results-right.tex` from an earlier version of these instructions, input the two new files instead, write each number as `\result{StartDuty}{left-m9}`, and delete the old files.
+   If your report inputs `results.tex` or `results-right.tex` from an earlier version of these instructions, input the two new files instead, write each number as `\result{StartDuty}{left-m9}`, and remove the old files with git, so that the removal is committed:
+
+   ```bash
+   git rm doc/report_Andersson2026_WheelDynamics_Group03/results.tex \
+     doc/report_Andersson2026_WheelDynamics_Group03/results-right.tex
+   ```
 
    Copy the figures your report uses into its `figures/` folder.
    The script gives each wheel's figures the same names, so rename every figure as you copy it:
