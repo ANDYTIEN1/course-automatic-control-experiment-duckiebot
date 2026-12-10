@@ -69,16 +69,25 @@ def fmt_pm(value: float, sd: float) -> str:
     return f"{value_text} \\pm {fmt(round(sd, decimals), decimals)}"
 
 
-# Read by \result{<quantity>}{<side>-<motor>}, defined in every macro file of
-# a student's motor folder; a misspelt name stops LaTeX with an error that
-# names it, rather than printing nothing.
+# Defines \result{<quantity>}{<side>-<motor>} in every macro file of a
+# student's motor folder: once, however many macro files a report inputs, and
+# never over a \result the report defined itself, which would silently change
+# every number. A misspelt name stops LaTeX with an error that names it,
+# rather than printing nothing.
 RESULT_COMMAND = (
-    "\\providecommand{\\result}[2]{\\ifcsname result@#1@#2\\endcsname"
+    "\\ifcsname result@defined\\endcsname\\else"
+    "\\ifdefined\\result\\PackageError{results}{\\string\\result\\space is "
+    "already defined}{The macro files read every number with \\string\\result;"
+    " rename your own \\string\\result.}\\fi"
+    "\\def\\result#1#2{\\ifcsname result@#1@#2\\endcsname"
     "\\csname result@#1@#2\\endcsname\\else\\PackageError{results}"
     "{no number #1 for #2}{Check the quantity and the side and motor, such as "
     "right-m10, against the macro files you input.}\\fi}"
+    "\\expandafter\\def\\csname result@defined\\endcsname{}\\fi"
 )
-DESIGNATION = re.compile(r"(left|right)(-m\d+)?")
+# The side and motor id of a one-wheel motor folder, with the id rule of
+# duckiebot_analysis.data.layout.
+DESIGNATION = re.compile(r"(left|right)(-[a-z0-9]+)?")
 
 
 def write_macros(

@@ -1287,7 +1287,9 @@ def test_both_wheels_macro_files_share_no_name(tmp_path):
     assert _result_names(left) and not _result_names(left) & _result_names(right)
 
 
-def _compile(folder: Path, body: str) -> tuple[int, str]:
+def _compile(
+    folder: Path, body: str, preamble_first: str = "", preamble_last: str = ""
+) -> tuple[int, str]:
     """Compile a report that inputs both wheels' macro files; return code, log."""
     import shutil
     import subprocess
@@ -1296,7 +1298,8 @@ def _compile(folder: Path, body: str) -> tuple[int, str]:
     if pdflatex is None:
         pytest.skip("pdflatex is not installed")
     tex = folder / "report.tex"
-    preamble = "\\input{results-left-m9.tex}\n\\input{results-right-m10.tex}\n"
+    preamble = preamble_first + "\\input{results-left-m9.tex}\n"
+    preamble += "\\input{results-right-m10.tex}\n" + preamble_last
     tex.write_text(
         f"\\documentclass{{article}}\n{preamble}\\begin{{document}}\n{body}\n"
         "\\end{document}\n",
@@ -1336,6 +1339,32 @@ def test_a_misspelt_result_stops_latex_and_names_it(tmp_path, quantity, designat
     code, log = _compile(left.parent, f"\\result{{{quantity}}}{{{designation}}}")
     assert code != 0
     assert f"no number {quantity} for {designation}" in log
+
+
+def test_a_report_with_its_own_result_command_stops_latex(tmp_path):
+    # Otherwise every \result of the report would silently mean the student's.
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    report = left.parent
+    mine = "\\newcommand{\\result}[1]{\\textbf{#1}}\n"
+    code, log = _compile(report, "x", preamble_first=mine)
+    assert code != 0
+    assert "\\result is already defined" in log
+
+
+def test_result_in_a_heading_with_hyperref_compiles(tmp_path):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    text = left.read_text(encoding="utf-8")
+    assert "result@UpSixGain@left-m9\\endcsname{" in text and "\\pm" in text
+    body = (
+        "\\section{Stop at \\result{StopDuty}{left-m9}}\n"
+        "\\section{Gain $\\result{UpSixGain}{left-m9}$}\nText."
+    )
+    code, log = _compile(left.parent, body, preamble_last="\\usepackage{hyperref}\n")
+    assert code == 0, log[-2000:]
 
 
 def test_default_macro_file_is_named_by_side_and_motor(tmp_path):
@@ -1379,6 +1408,25 @@ def test_macro_designation_is_side_and_motor_of_any_folder(robot, side, motor):
 
     designation = script.macro_designation(f"db17-r{robot}-{side}-{motor}")
     assert designation == f"{side}-{motor}"
+
+
+@_PROPERTY
+@given(
+    st.sampled_from(["left", "right"]), st.from_regex(r"[a-z0-9]{1,6}", fullmatch=True)
+)
+def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
+    import tempfile
+
+    import plot_case_study_csme2026 as script
+    from duckiebot_analysis.analysis.case_study_macros import write_macros
+
+    # Any motor id the folder rule accepts, such as a3 or 9, not only m<n>.
+    designation = script.macro_designation(f"db17-r5-{side}-{motor}")
+    assert designation == f"{side}-{motor}"
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "results.tex"
+        write_macros(path, {"StopDuty": "0.10"}, "test", designation)
+        assert f"result@StopDuty@{designation}" in path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
