@@ -17,6 +17,7 @@
 Run from the repository root: python -m pytest scripts/tests
 """
 
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -421,14 +422,31 @@ def _runs_row(**cells: str) -> str:
 )
 @pytest.mark.parametrize(
     "bad",
-    ["\n", "\r\n", "\r", "\u2028", "\u2029", "\x85", "\t", "\x00", "\x7f", "\u202e"],
+    [
+        "\n",
+        "\r\n",
+        "\r",
+        "\u2028",
+        "\u2029",
+        "\x85",
+        "\t",
+        "\x00",
+        "\x7f",
+        "\u202e",
+        "\u202a",
+        "\u2066",
+        "\u200f",
+    ],
 )
 def test_read_runs_rejects_a_line_break_or_control_character(tmp_path, column, bad):
     from duckiebot_analysis.data.layout import read_runs
 
     row = _runs_row(**{column: f"C{bad}x"})
     (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
-    with pytest.raises(ValueError, match=f"{column} must not contain a line break"):
+    code = re.escape(f"U+{ord(bad[0]):04X}")  # the first refused character
+    with pytest.raises(
+        ValueError, match=f"{column} must not contain a line break.*{code}"
+    ):
         read_runs(tmp_path)
 
 
@@ -521,16 +539,19 @@ _STARTS = st.datetimes(
 ).map(lambda d: d.replace(microsecond=0))
 
 
+# The explicit bidi controls and the implicit marks LRM, RLM, and ALM.
+_BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c")
+
+
 @_PROPERTY
-@given(st.text())
+@given(st.text(alphabet=st.one_of(st.characters(), st.sampled_from(sorted(_BIDI)))))
 def test_breaks_a_line_finds_every_line_break_and_control(value):
     from duckiebot_analysis.data.layout import breaks_a_line
 
     # The requirement: refuse every control character, line or paragraph
     # separator, and bidi control, and nothing else.
-    bidi = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
     refused = [
-        c for c in value if unicodedata.category(c) in ("Cc", "Zl", "Zp") or c in bidi
+        c for c in value if unicodedata.category(c) in ("Cc", "Zl", "Zp") or c in _BIDI
     ]
     assert breaks_a_line(value) == bool(refused)
 
