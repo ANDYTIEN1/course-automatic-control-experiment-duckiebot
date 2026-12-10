@@ -635,9 +635,10 @@ Do steps 1 to 4 for the left motor folder, then again for the right one with its
    Keep such a number out of headings, because the PDF bookmark of a heading drops the `\pm`.
    If your report inputs `results.tex` or `results-right.tex` from an earlier version of these instructions, input the two new files instead, write each number as `\result{StartDuty}{left-m9}`, and remove the old files with git, one at a time, so that the removal is committed.
    If `git rm` says a file `did not match any files`, it was never committed:
-   delete it with `rm` instead.
+   delete it with `rm` instead, and if `rm` says `No such file or directory`, check the folder name in the command:
+   if it is right, the file is already gone.
    If it refuses because the file has local modifications or staged content, remove it with `git rm -f`.
-   If neither file was ever committed, `git commit` says `nothing to commit`, and you are done.
+   If neither file was ever committed, `git commit` commits nothing, and you are done.
 
    ```bash
    git rm doc/report_Andersson2026_WheelDynamics_Group03/results.tex
