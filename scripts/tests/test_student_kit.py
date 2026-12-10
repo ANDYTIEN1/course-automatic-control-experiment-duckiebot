@@ -1235,6 +1235,162 @@ def test_figure_option_draws_only_that_figure(synthetic_data, tmp_path, name, ca
     assert len(shown[0]) > len(f"fig-{name}.pdf: ") + 10
 
 
+def _result_names(path: Path) -> set[str]:
+    """Return the <quantity>@<side>-<motor> names a macro file defines."""
+    import re
+
+    text = path.read_text(encoding="utf-8")
+    pattern = r"\\newcommand\\csname result@([A-Za-z]+@[a-z0-9-]+)\\endcsname"
+    return set(re.findall(pattern, text))
+
+
+def _write_wheel_macros(data: Path, tmp_path: Path, folder: str, label: str) -> Path:
+    """Write synthetic data of one wheel and its macro file, as a student does."""
+    import plot_case_study_csme2026 as script
+    from synthetic_case_study import write_case_study_data
+
+    write_case_study_data(data, folder, label)
+    side_motor = folder.split("-", 2)[2]  # db17-r5-left-m9 gives left-m9
+    macros = tmp_path / "report" / f"results-{side_motor}.tex"
+    argv = ["--data", str(data), "--folder", folder, "--figure", "small-duty"]
+    argv += ["--figures", str(tmp_path / folder), "--macros", str(macros)]
+    assert script.main(argv) == 0
+    return macros
+
+
+@pytest.mark.parametrize(
+    ("folder", "label", "designation"),
+    [
+        ("db17-r5-left-m9", "R5-L-m9", "left-m9"),
+        ("db17-r5-right-m10", "R5-R-m10", "right-m10"),
+    ],
+)
+def test_student_numbers_are_named_by_side_and_motor(
+    tmp_path, folder, label, designation
+):
+    macros = _write_wheel_macros(tmp_path / "data", tmp_path, folder, label)
+    text = macros.read_text(encoding="utf-8")
+    name = f"result@StopDuty@{designation}"
+    assert f"\\expandafter\\newcommand\\csname {name}\\endcsname{{0.10}}" in text
+    assert "\\newcommand{\\StopDuty}" not in text
+    names = _result_names(macros)
+    assert names and all(n.endswith(f"@{designation}") for n in names)
+
+
+def test_both_wheels_macro_files_share_no_name(tmp_path):
+    # A report that inputs both files must not define a number twice.
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    right = _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    assert left.name == "results-left-m9.tex"
+    assert right.name == "results-right-m10.tex"
+    assert _result_names(left) and not _result_names(left) & _result_names(right)
+
+
+def _compile(folder: Path, body: str) -> tuple[int, str]:
+    """Compile a report that inputs both wheels' macro files; return code, log."""
+    import shutil
+    import subprocess
+
+    pdflatex = shutil.which("pdflatex")
+    if pdflatex is None:
+        pytest.skip("pdflatex is not installed")
+    tex = folder / "report.tex"
+    preamble = "\\input{results-left-m9.tex}\n\\input{results-right-m10.tex}\n"
+    tex.write_text(
+        f"\\documentclass{{article}}\n{preamble}\\begin{{document}}\n{body}\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run(  # noqa: S603  # fixed command on a test file
+        [pdflatex, "-interaction=nonstopmode", "-halt-on-error", tex.name],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return run.returncode, (folder / "report.log").read_text(encoding="latin-1")
+
+
+def test_a_report_reads_both_wheels_numbers_with_result(tmp_path):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    body = (
+        "\\typeout{LEFT=\\result{StopDuty}{left-m9}}\n"
+        "\\typeout{RIGHT=\\result{StopDuty}{right-m10}}\n"
+        "Stop duty $\\result{StopDuty}{left-m9}$."
+    )
+    code, log = _compile(left.parent, body)
+    assert code == 0, log[-2000:]
+    assert "LEFT=0.10" in log and "RIGHT=0.10" in log
+
+
+@pytest.mark.parametrize(
+    ("quantity", "designation"), [("StopDutx", "left-m9"), ("StopDuty", "left-m10")]
+)
+def test_a_misspelt_result_stops_latex_and_names_it(tmp_path, quantity, designation):
+    data = tmp_path / "data"
+    left = _write_wheel_macros(data, tmp_path, "db17-r5-left-m9", "R5-L-m9")
+    _write_wheel_macros(data, tmp_path, "db17-r5-right-m10", "R5-R-m10")
+    code, log = _compile(left.parent, f"\\result{{{quantity}}}{{{designation}}}")
+    assert code != 0
+    assert f"no number {quantity} for {designation}" in log
+
+
+def test_default_macro_file_is_named_by_side_and_motor(tmp_path):
+    import plot_case_study_csme2026 as script
+    from synthetic_case_study import write_case_study_data
+
+    data, figures = tmp_path / "data", tmp_path / "figures"
+    write_case_study_data(data, "db17-r5-right-m10", "R5-R-m10")
+    argv = ["--data", str(data), "--folder", "db17-r5-right-m10"]
+    argv += ["--figures", str(figures), "--figure", "small-duty"]
+    assert script.main(argv) == 0
+    assert (figures / "results-right-m10.tex").is_file()
+    assert not (figures / "results.tex").exists()
+
+
+@pytest.mark.parametrize(
+    ("folder", "name"),
+    [
+        (cs.MOTOR, "results.tex"),
+        ("db17-r5-left-m9", "results-left-m9.tex"),
+        ("db17-r5-left", "results-left.tex"),
+    ],
+)
+def test_default_macro_file_name(folder, name):
+    import plot_case_study_csme2026 as script
+
+    assert script.default_macro_file(folder) == name
+
+
+def test_article_macros_keep_their_plain_names():
+    import plot_case_study_csme2026 as script
+
+    # The article and the lecture slides use the macros of motor m5 unchanged.
+    assert script.macro_designation(cs.MOTOR) == ""
+
+
+@_PROPERTY
+@given(st.integers(1, 99), st.sampled_from(["left", "right"]), _MOTOR_IDS)
+def test_macro_designation_is_side_and_motor_of_any_folder(robot, side, motor):
+    import plot_case_study_csme2026 as script
+
+    designation = script.macro_designation(f"db17-r{robot}-{side}-{motor}")
+    assert designation == f"{side}-{motor}"
+
+
+@pytest.mark.parametrize(
+    "folder", ["", "data/raw/db17-r5-left-m9", "db17-r1-both-m1-m2", "db17-r5-up-m9"]
+)
+def test_macro_designation_refuses_a_folder_that_is_not_one_wheel(folder):
+    import plot_case_study_csme2026 as script
+
+    with pytest.raises(ValueError):
+        script.macro_designation(folder)
+
+
 def test_figure_methods_reads_no_data_and_writes_no_macros(tmp_path, capsys):
     import plot_case_study_csme2026 as script
 

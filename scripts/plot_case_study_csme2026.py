@@ -20,7 +20,12 @@ and <label> starts its run names, such as R5-L-m9. The label is derived from
 the folder name, db17-r5-left-m9 giving R5-L-m9; give --label when your run
 names start otherwise. The defaults reproduce the article (motor m5, folder
 db17-cherry-left-m5, label R3-L). It writes fig-*.pdf into the figures
-folder and the LaTeX macros of all reported numbers into results.tex.
+folder and the LaTeX macros of all reported numbers into the macro file,
+by default results-<side>-<motor>.tex, such as results-left-m9.tex, and
+results.tex for the article. A report reads each number of a student's
+motor folder as \\result{<quantity>}{<side>-<motor>}, such as
+\\result{UpSixGain}{left-m9}, so that it can input the macro files of both
+wheels; the article's numbers keep their plain names, such as \\StartDuty.
 
 Students: draw one figure at a time with --figure, in this order, and look at
 each figure before drawing the next; the last two are optional:
@@ -29,12 +34,12 @@ Without --figure, all seven figures are drawn, as for the article.
 
 fig-methods.pdf, the schematic of S3-S5 of the supplement, uses synthetic data
 only, so --figure methods reads no data, needs no motor folder or label, and
-writes no results.tex;
+writes no macro file;
 fig-rest-noise.pdf shows the speed noise at rest that sets omega_min;
 fig-wheel-overlay.pdf shows the tracker's output on the frames that
 scripts/select_wheel_frames.py picked from a video, and reads only those, so
 --figure wheel-overlay also needs no motor folder or label and writes no
-results.tex; until that script has been run, the figure is skipped with a
+macro file; until that script has been run, the figure is skipped with a
 message when all figures are drawn, and is an error with --figure
 wheel-overlay.
 
@@ -185,7 +190,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--macros",
         type=Path,
-        help="LaTeX macro file to write (default: <figures>/results.tex)",
+        help="LaTeX macro file to write (default: "
+        "<figures>/results-<side>-<motor>.tex, results.tex for the article)",
     )
     p.add_argument(
         "--debug",
@@ -230,6 +236,36 @@ def label_from_folder(folder: str) -> str:
             "the start of the run names with --label, such as --label R5-L-m9"
         )
     return f"R{number[1]}-{side[0].upper()}-{ids[0]}"
+
+
+def macro_designation(folder: str) -> str:
+    """Return the side and motor that name every number of a motor folder.
+
+    <side>-<motor>, as in the folder's name in data/raw/, such as left-m9 for
+    db17-r5-left-m9, and <side> for an older folder without a motor id; empty
+    for the article's folder, whose macros keep their plain names, because the
+    article and the lecture slides use them as they are.
+
+    Raises:
+        ValueError: If folder is not a one-wheel motor folder name.
+    """
+    _, side = check_one_wheel_folder(folder)
+    if folder == MOTOR:
+        return ""
+    return "-".join([side, *motor_ids(folder)])
+
+
+def default_macro_file(folder: str) -> str:
+    """Return the name of the macro file written without --macros.
+
+    results-<side>-<motor>.tex, such as results-left-m9.tex, as the README
+    names it; results.tex for the article's folder.
+
+    Raises:
+        ValueError: If folder is not a one-wheel motor folder name.
+    """
+    designation = macro_designation(folder)
+    return f"results-{designation}.tex" if designation else "results.tex"
 
 
 def resolve_config(args: argparse.Namespace) -> CaseStudyConfig:
@@ -279,7 +315,11 @@ def _run(
     Without a config, the names are only of figures that read no data.
     """
     figures = args.figures
-    macros = args.macros if args.macros is not None else figures / "results.tex"
+    if args.macros is not None:
+        macros = args.macros
+    else:
+        name = "results.tex" if config is None else default_macro_file(config.folder)
+        macros = figures / name
     cs = None
     if config is None:
         figures.mkdir(parents=True, exist_ok=True)
@@ -291,7 +331,10 @@ def _run(
             cs = case_study(args.data, config)
             # make_all computes every reported number before it writes a file.
             case = tuple(n for n in names if FIGURES[n].draw is None)
-            *drawn, macro_file = make_all(cs, figures, macros, command, case)
+            designation = macro_designation(config.folder)
+            *drawn, macro_file = make_all(
+                cs, figures, macros, command, case, designation
+            )
             tail = [macro_file]
         except (FileNotFoundError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)

@@ -40,6 +40,7 @@ from duckiebot_analysis.analysis.case_study import (  # noqa: E402
     StepResult,
 )
 from duckiebot_analysis.analysis.case_study_macros import (  # noqa: E402
+    DESIGNATION,
     case_study_macros,
     write_macros,
 )
@@ -352,6 +353,7 @@ def make_all(
     macros: Path,
     command: str,
     names: tuple[str, ...] = CASE_STUDY_FIGURES,
+    designation: str = "",
 ) -> list[Path]:
     """Write the figures named in `names` into `figures` and the macros to `macros`.
 
@@ -371,17 +373,23 @@ def make_all(
         macros: The LaTeX macro file to write.
         command: The command named in the macro file's header.
         names: The figures to draw, a subset of CASE_STUDY_FIGURES.
+        designation: The side and motor of a student's motor folder, such as
+            right-m10, which names every number; empty for the article.
 
     Returns:
         The paths written.
 
     Raises:
-        ValueError: If a reported number cannot be computed from the data, or
-            a name is not in CASE_STUDY_FIGURES.
+        ValueError: If a reported number cannot be computed from the data, a
+            name is not in CASE_STUDY_FIGURES, or the designation is not
+            <side>-<motor>.
     """
     unknown = sorted(set(names) - set(CASE_STUDY_FIGURES))
     if unknown:
         raise ValueError(f"unknown case-study figures {unknown}")
+    # Checked before any file is written, as write_macros checks it again.
+    if designation and not DESIGNATION.fullmatch(designation):
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
     macro_values = case_study_macros(cs)
     figures.mkdir(parents=True, exist_ok=True)
     macros.parent.mkdir(parents=True, exist_ok=True)
@@ -405,5 +413,5 @@ def make_all(
             path = figures / f"fig-{name}.pdf"
             draw[name](path)
             written.append(path)
-    write_macros(macros, macro_values, command)
+    write_macros(macros, macro_values, command, designation)
     return [*written, macros]

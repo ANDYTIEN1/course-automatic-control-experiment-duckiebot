@@ -69,11 +69,43 @@ def fmt_pm(value: float, sd: float) -> str:
     return f"{value_text} \\pm {fmt(round(sd, decimals), decimals)}"
 
 
-def write_macros(path: Path, macros: dict[str, str], command: str) -> None:
-    """Write one \\newcommand per macro, under the AI-use policy and a header."""
+# Read by \result{<quantity>}{<side>-<motor>}, defined in every macro file of
+# a student's motor folder; a misspelt name stops LaTeX with an error that
+# names it, rather than printing nothing.
+RESULT_COMMAND = (
+    "\\providecommand{\\result}[2]{\\ifcsname result@#1@#2\\endcsname"
+    "\\csname result@#1@#2\\endcsname\\else\\PackageError{results}"
+    "{no number #1 for #2}{Check the quantity and the side and motor, such as "
+    "right-m10, against the macro files you input.}\\fi}"
+)
+DESIGNATION = re.compile(r"(left|right)(-m\d+)?")
+
+
+def write_macros(
+    path: Path, macros: dict[str, str], command: str, designation: str = ""
+) -> None:
+    """Write one definition per macro, under the AI-use policy and a header.
+
+    Args:
+        path: The LaTeX macro file to write.
+        macros: The macro values by name.
+        command: The command named in the header.
+        designation: The side and motor of a student's motor folder, such as
+            right-m10, as in its name in data/raw/. Each number is then read
+            as \\result{UpSixGain}{right-m10}, so that one report can input the
+            macro files of both wheels; LaTeX macro names hold letters only,
+            so the designation cannot be part of a plain macro name. Empty for
+            the article, whose macros keep their plain names, such as \\StartDuty.
+
+    Raises:
+        ValueError: If a macro name is not letters only, or the designation
+            is not <side>-<motor> or <side>.
+    """
     bad = [k for k in macros if not re.fullmatch(r"[A-Za-z]+", k)]
     if bad:
         raise ValueError(f"macro names must be letters only: {bad}")
+    if designation and not DESIGNATION.fullmatch(designation):
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
     lines = [
         *commented("%"),
         "%",
@@ -89,7 +121,19 @@ def write_macros(path: Path, macros: dict[str, str], command: str) -> None:
             "% two robots or sides counts once per mounting; SpeedSixMin and",
             "% SpeedSixMax range over the same mountings.",
         ]
-    lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items()]
+    if designation:
+        lines += [
+            f"% Read each number as \\result{{<quantity>}}{{{designation}}}, such as",
+            f"% \\result{{UpSixGain}}{{{designation}}}.",
+            RESULT_COMMAND,
+        ]
+        lines += [
+            f"\\expandafter\\newcommand\\csname result@{k}@{designation}"
+            f"\\endcsname{{{v}}}"
+            for k, v in macros.items()
+        ]
+    else:
+        lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items()]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
