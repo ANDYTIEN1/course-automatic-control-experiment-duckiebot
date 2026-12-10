@@ -40,8 +40,8 @@ from duckiebot_analysis.analysis.case_study import (  # noqa: E402
     StepResult,
 )
 from duckiebot_analysis.analysis.case_study_macros import (  # noqa: E402
-    DESIGNATION,
     case_study_macros,
+    check_designation,
     write_macros,
 )
 from duckiebot_analysis.analysis.step_response import (  # noqa: E402
@@ -388,8 +388,8 @@ def make_all(
     if unknown:
         raise ValueError(f"unknown case-study figures {unknown}")
     # Checked before any file is written, as write_macros checks it again.
-    if designation and not DESIGNATION.fullmatch(designation):
-        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
+    if designation:
+        check_designation(designation)
     macro_values = case_study_macros(cs)
     figures.mkdir(parents=True, exist_ok=True)
     macros.parent.mkdir(parents=True, exist_ok=True)

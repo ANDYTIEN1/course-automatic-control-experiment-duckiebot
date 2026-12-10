@@ -36,6 +36,7 @@ from duckiebot_analysis.analysis.case_study import (
     StepResult,
 )
 from duckiebot_analysis.analysis.step_response import SETTLING_BAND
+from duckiebot_analysis.data.layout import parse_motor_folder
 
 MS = 1e3
 EARLY_S = 0.025  # start of a step over which a late start is measured
@@ -78,16 +79,31 @@ RESULT_COMMAND = (
     "\\ifcsname result@defined\\endcsname\\else"
     "\\ifdefined\\result\\PackageError{results}{\\string\\result\\space is "
     "already defined}{The macro files read every number with \\string\\result;"
-    " rename your own \\string\\result.}\\fi"
+    " rename your own \\string\\result.}\\else"
     "\\def\\result#1#2{\\ifcsname result@#1@#2\\endcsname"
     "\\csname result@#1@#2\\endcsname\\else\\PackageError{results}"
     "{no number #1 for #2}{Check the quantity and the side and motor, such as "
-    "right-m10, against the macro files you input.}\\fi}"
+    "right-m10, against the macro files you input.}\\fi}\\fi"
     "\\expandafter\\def\\csname result@defined\\endcsname{}\\fi"
 )
-# The side and motor id of a one-wheel motor folder, with the id rule of
-# duckiebot_analysis.data.layout.
-DESIGNATION = re.compile(r"(left|right)(-[a-z0-9]+)?")
+
+
+def check_designation(designation: str) -> None:
+    """Raise unless designation is the side and motor of a one-wheel folder.
+
+    <side>-<motor> or <side>, as in db17-<robot>-<side>-<motor>, checked by
+    the folder rule of duckiebot_analysis.data.layout, its single copy.
+
+    Raises:
+        ValueError: If designation is not <side>-<motor> or <side>.
+    """
+    side = designation.split("-", 1)[0]
+    try:
+        _, parsed = parse_motor_folder(f"db17-r1-{designation}")
+    except ValueError:
+        parsed = ""
+    if side not in ("left", "right") or parsed != side:
+        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
 
 
 def write_macros(
@@ -113,8 +129,8 @@ def write_macros(
     bad = [k for k in macros if not re.fullmatch(r"[A-Za-z]+", k)]
     if bad:
         raise ValueError(f"macro names must be letters only: {bad}")
-    if designation and not DESIGNATION.fullmatch(designation):
-        raise ValueError(f"designation must be <side>-<motor>: {designation!r}")
+    if designation:
+        check_designation(designation)
     lines = [
         *commented("%"),
         "%",

@@ -1288,7 +1288,11 @@ def test_both_wheels_macro_files_share_no_name(tmp_path):
 
 
 def _compile(
-    folder: Path, body: str, preamble_first: str = "", preamble_last: str = ""
+    folder: Path,
+    body: str,
+    preamble_first: str = "",
+    preamble_last: str = "",
+    halt: bool = True,
 ) -> tuple[int, str]:
     """Compile a report that inputs both wheels' macro files; return code, log."""
     import shutil
@@ -1306,7 +1310,7 @@ def _compile(
         encoding="utf-8",
     )
     run = subprocess.run(  # noqa: S603  # fixed command on a test file
-        [pdflatex, "-interaction=nonstopmode", "-halt-on-error", tex.name],
+        [pdflatex, "-interaction=nonstopmode", *(["-halt-on-error"] * halt), tex.name],
         cwd=folder,
         capture_output=True,
         text=True,
@@ -1351,6 +1355,11 @@ def test_a_report_with_its_own_result_command_stops_latex(tmp_path):
     code, log = _compile(report, "x", preamble_first=mine)
     assert code != 0
     assert "\\result is already defined" in log
+    # Where LaTeX goes on after the error, as Overleaf does, the report's own
+    # \result is kept.
+    body = "\\typeout{MEANING=\\meaning\\result}"
+    _, log = _compile(report, body, preamble_first=mine, halt=False)
+    assert "MEANING=\\long macro:#1->\\textbf {#1}" in log
 
 
 def test_result_in_a_heading_with_hyperref_compiles(tmp_path):
@@ -1365,6 +1374,13 @@ def test_result_in_a_heading_with_hyperref_compiles(tmp_path):
     )
     code, log = _compile(left.parent, body, preamble_last="\\usepackage{hyperref}\n")
     assert code == 0, log[-2000:]
+    # The bookmark holds the number; that of the \pm heading drops the \pm.
+    import re
+
+    escaped = (left.parent / "report.out").read_bytes()
+    raw = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), escaped)
+    assert "Stop at 0.10" in raw.decode("latin-1").replace("\x00", "")
+    assert "removing `\\pm'" in log
 
 
 def test_default_macro_file_is_named_by_side_and_motor(tmp_path):
@@ -1427,6 +1443,16 @@ def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
         path = Path(folder) / "results.tex"
         write_macros(path, {"StopDuty": "0.10"}, "test", designation)
         assert f"result@StopDuty@{designation}" in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "designation", ["both-m1-m2", "left-m9-m10", "up-m9", "left-M9", "left-m_9", ""]
+)
+def test_check_designation_refuses_what_no_one_wheel_folder_holds(designation):
+    from duckiebot_analysis.analysis.case_study_macros import check_designation
+
+    with pytest.raises(ValueError):
+        check_designation(designation)
 
 
 @pytest.mark.parametrize(
