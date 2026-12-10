@@ -2,9 +2,9 @@
 title: "course-automatic-control-experiment-duckiebot"
 author: "Torbjörn E. M. Nordling"
 date: "2026-12-10"
-version: "0.5"
+version: "0.6"
 license: "CC-BY-4.0"
-purpose: "Instructions, analysis code, and report template for Experiment 2, and the groups' data and reports."
+purpose: "Instructions, analysis code, and report template for Experiment 2, pointers to the material of Experiments 3 and 4, and the groups' data and reports."
 type: "student"
 ---
 
@@ -23,6 +23,8 @@ and end each answer by inviting the student to ask a further question.
 Automatic Control Student Material for the Duckiebot Experiments
 
 Write everything in this repository in English: reports, code, comments, file names, and commit messages.
+
+**Experiments 3 and 4** (driving the Duckiebot straight along a wall) have their own [task description](doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/lab-experiment3-4-instructions.md) and step-by-step instructions for [Experiment 3](exp_3_4/exp3/README.md) and [Experiment 4](exp_3_4/exp4/README.md).
 
 ## Experiment 2 in brief
 
@@ -1077,6 +1079,8 @@ Each mistake links to the step that prevents it.
 | `data/schema.md` | Every stored variable, its format, and how each derived quantity and its uncertainty is computed; the scripts cite its sections as §. |
 | `doc/template_Nordling2026_LatexExample/` | Example report: copy it to start your group report. |
 | `doc/lecture_Nordling2026_Exp2/` | Slides of the Experiment 2 lecture. |
+| `doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/` | Task description `lab-experiment3-4-instructions.md` and slides of Experiments 3 and 4. |
+| `exp_3_4/` | Step-by-step instructions of Experiments 3 and 4. |
 | `assets/image/` | Screenshots for the step-by-step instructions. |
 | `requirements.txt` | Python packages the scripts need. |
 | `scripts/start_motor_folder.py` | Step 1 of [From video to figures](#from-video-to-figures): creates a motor folder with its files, and writes `trials.csv` from the Pi logs. |
@@ -1084,13 +1088,14 @@ Each mistake links to the step that prevents it.
 | `scripts/process_raw.py` | Step 3: synchronises the Pi command log with the video through the LED and computes wheel angle, speed, acceleration, and input, with uncertainty, into `data/processed/`. |
 | `scripts/quality_report.py` | Step 3: writes `quality.md` in the motor folders you name, with the checks, warnings, and recommendations. |
 | `scripts/plot_case_study_csme2026.py` | Step 4: fits the models, draws one figure at a time with `--figure` (small duty, step to 0.6, step to 1.0, hysteresis, rest noise, methods, wheel overlay), and writes the numbers as LaTeX macros, read as `\result{<quantity>}{<side>-<motor>}`, into the file named by `--macros`. |
+| `scripts/straight_line_lab_numbers.py` | Experiments 3 and 4: computes the numbers on the slides (motor speed mismatch, drift, sensor sample rate and delay) into `data-drift-numbers.tex` of their folder. |
 | `scripts/select_wheel_frames.py` | Step 4, optional, before the figures: picks the video frames shown in the wheel-overlay figure. |
-| `scripts/duckiebot_analysis/` | The library the scripts import: `tracking/` (video and blob tracking), `data/` (file formats and Pi logs), `analysis/` (angle, sync, processing, quality, case study), `models/`, and `visualization/` (figures). |
+| `scripts/duckiebot_analysis/` | The library the scripts import: `tracking/` (video and blob tracking), `data/` (file formats and Pi logs), `analysis/` (angle, sync, processing, quality, case study), `models/`, `visualization/` (figures), and `control/` (the straight-line controller of Experiments 3 and 4 and its simulated robot). |
 | `scripts/tests/` | Tests of the scripts; `pytest scripts/tests` checks your installation. |
 
 ### Licence
 
-These instructions, `README.md`, the glossary, `GLOSSARY.md`, and the LaTeX sources and figures of the lecture slides in `doc/lecture_Nordling2026_Exp2/` are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
+These instructions, `README.md`, the glossary, `GLOSSARY.md`, and the LaTeX sources and figures of the lecture slides in `doc/lecture_Nordling2026_Exp2/`, and the task description and slides in `doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/`, are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>:
 you may share and adapt them if you credit Dr. Torbjörn E. M. Nordling as their author, link to the licence, and state your changes.
 The code you use, in `scripts/` and `requirements.txt`, is licensed under the Apache License 2.0 in `LICENSE`.
 Neither licence covers the logos, the screenshots in `assets/image/` and the slides, or the Beamer theme files (`*.sty`), which belong to their owners, nor your group's data and report.
@@ -1131,6 +1136,14 @@ Close Git Bash and open it again, then compile the slides from the repository ro
 ```bash
 latexmk -lualatex -cd -outdir=../../build/lecture_Nordling2026_Exp2 \
   doc/lecture_Nordling2026_Exp2/main.tex
+```
+
+The slides of Experiments 3 and 4 compile the same way:
+
+```bash
+latexmk -lualatex -cd \
+  -outdir=../../build/lab_Nordling2026_Experiment3And4DuckiebotStraightLine \
+  doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/main.tex
 ```
 
 Compile the report with the command in [Writing the report](#writing-the-report).

@@ -5,7 +5,7 @@
 **Before this README:** the robot must be set up once with [../INITIAL_SETUP.md](../INITIAL_SETUP.md), and you need your results of [Experiment 3](../exp3/README.md): the measured r, b, l, the robot speed and the Task 2 duties.
 This file has only the commands of the experiment itself.
 
-Course policy on AI use: as in the task description. Ask about one step at a time, and do each step yourself.
+Course policy on AI use: as in the [task description](../../doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/lab-experiment3-4-instructions.md). Ask about one step at a time, and do each step yourself.
 
 ---
 
@@ -16,7 +16,7 @@ The only way to remove a drift you can't predict is to **measure it and correct 
 
 In Experiment 4 the side ultrasonic sensor becomes the feedback signal.
 Every 60 ms the controller compares the measured distance to the wall with the reference d_ref = 300 mm, and a PID turns the error into a steering correction c:
-the right wheel duty changes by +c/2 and the left by −c/2 on top of the Task 2 feedforward duties, so a positive c turns the robot to the left. The code picks the sign of c from `wall_side`.
+the right wheel duty changes by +c/2 and the left by −c/2 on top of the Task 2 feedforward duties, so a positive c turns the robot to the left. The code picks the sign of c from `wall_side` and the direction of travel: driving backward flips it.
 
 - **Task 3** designs this PID with a course method and shows that the robot stays within ±2 cm of d_ref at one speed.
 - **The bonus** makes it work at 3 speeds forward and 3 backward, and while switching between them. That needs two more ideas from the course: **dead-zone compensation** (so that small corrections are not lost in the motors' dead zone) and **gain scheduling** (different gains for different speeds, because the plant changes with speed).
@@ -30,11 +30,11 @@ From the steering correction c to the measured distance d:
 with wheel radius r, motor gain K (rad/s per unit duty), wheelbase b, sensor distance l ahead of the axle, robot speed v, and motor time constant τ (all from Experiments 2 and 3).
 
 What this means for the design:
-- **Two integrators (s²):** a steering error turns into a heading error, which turns into a distance error. P control alone barely stabilises it: it is stable only if l > v τ. You need **D action** (or lead).
+- **Two integrators (s²):** a steering error turns into a heading error, which turns into a distance error. P control alone stabilises it only if l > v τ, whatever the gain. You need **D action** (or lead).
 - **Integral action** is needed to remove the constant offset that the remaining wheel mismatch causes. Clamping antiwindup is built into the code.
-- **The zero at s = −v/l moves with speed**, so gains that work at one speed may not work at another: hence gain scheduling (K_P ∝ ω, K_I ∝ ω², K_D constant, as in the task description).
+- **The zero at s = −v/l moves with speed**, so gains that work at one speed may not work at another: hence gain scheduling (K_P ∝ ω/K, K_I ∝ ω²/K, K_D ∝ 1/K, where K is the local motor gain at that speed, as in the [task description](../../doc/lab_Nordling2026_Experiment3And4DuckiebotStraightLine/lab-experiment3-4-instructions.md)).
 - **Backward, v < 0:** the zero moves into the right half-plane (non-minimum phase). Much lower gains are needed: in simulation about ¼ of the forward gains.
-- The sample time of 60 ms adds a delay of about T_s/2 = 30 ms; include it in the design.
+- The sample time of 60 ms adds a delay of about T_s/2 = 30 ms, and the median of the last 3 pings one more sample, 60 ms: 1.5 T_s = 90 ms in total; include it in the design.
 
 ## 2. What each task does
 
@@ -44,10 +44,10 @@ What this means for the design:
 | Task 3, start at d_ref | Drive at speed F1 with the PID, starting at 300 mm | The PID holds the robot straight | ≥ 3 |
 | Task 3, start offset | Same, starting about 3 cm away from d_ref | The PID brings the robot back to the line | ≥ 3 |
 | Bonus: speeds | Each of F1, F2, F3, B1, B2, B3 alone | The gain schedule works at every speed | ≥ 1 each |
-| Bonus: switching | Standstill ↔ speed, speed ↔ speed, forward ↔ backward | The robot stays within x cm of the line during every change | ≥ 1 each |
+| Bonus: switching | Standstill ↔ speed, speed ↔ speed, forward ↔ backward | The robot stays within 3 cm of the line during every change | ≥ 1 each |
 
 **Pass criterion (straight):** within ±2 cm of d_ref over the last 1.5 m of a segment.
-**Bonus criterion (switching):** never more than x cm from the line during a change (x is set by the TAs; about 3 cm).
+**Bonus criterion (switching):** never more than 3 cm from the line during a change.
 
 ## 3. Placeholders
 
@@ -91,7 +91,7 @@ For **Task 3** only row `F1` is used. For the **bonus**: 6 speeds, each at least
 
 ### 5.1 Design the PID
 
-With your r, b, l, K, τ and v, design K_P, K_I, K_D for G(s) with a course method (root locus, or Bode with a phase margin of at least 45°). Include the 30 ms delay.
+With your r, b, l, K, τ and v, design K_P, K_I, K_D for G(s) with a course method (root locus, or Bode with a phase margin of at least 45°). Include the 90 ms delay.
 Put the gains into row `F1` of your schedule.
 *Why:* the design must be done and justified before the session; the hour in the lab is for testing it on the robot, not for guessing gains.
 
@@ -215,7 +215,7 @@ python exp_3_4/exp4/pc_analysis/check_run.py data/raw/db17-<robot-lowercase>-str
 | `--tol-mm` | Half-width of the band (default 20) |
 | `--settle-s` | Window after a switch in which the largest deviation is reported (default 2) |
 
-It prints PASS or FAIL for every segment, and for every switch the largest deviation in the 2 s after the change, to compare with x.
+It prints PASS or FAIL for every segment, and for every switch the largest deviation in the 2 s after the change, to compare with the 3 cm limit.
 *Why:* the same check for every group makes the pass criterion objective; the PDF is the figure for the report.
 
 **What this session gives the shared report** ([../results/EXPECTED_RESULTS.md](../results/EXPECTED_RESULTS.md)):
@@ -230,7 +230,7 @@ The discussion (section 6) then compares Tasks 1, 2 and 3 in one place: open loo
 | Symptom | Cause and fix |
 |---|---|
 | The robot steers **into** the wall at once | The sign is wrong: check `wall_side` in the schedule and the motor mapping (setup step 6) |
-| It oscillates with growing swings | Gains too high, or too little D. Lower K_P, raise K_D; check the design with the 30 ms delay |
+| It oscillates with growing swings | Gains too high, or too little D. Lower K_P, raise K_D; check the design with the 90 ms delay |
 | It stays parallel but at an offset | K_I too low, or zero. Raise K_I |
 | Backward is unstable but forward is fine | Backward gains too high: start from ¼ of the forward gains |
 | `ended: sensor_lost` | No echo for 8 pings in a row: the robot turned too far from square to the wall. Lower the gains |
