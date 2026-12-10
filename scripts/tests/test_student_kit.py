@@ -380,6 +380,16 @@ def test_case_study_accepts_duties_logged_with_rounding_error(tmp_path):
     assert result.speeds_06 == pytest.approx({cs.MOTOR: 12.0}, abs=0.1)
 
 
+def test_read_runs_rejects_a_hash_with_a_trailing_newline(tmp_path):
+    from duckiebot_analysis.data.layout import read_runs
+
+    run, sha = "R5-L-m9_C_b060p040_20261024_113544", "0" * 64
+    row = f'{run},{run}.mp4,"{sha}\n",1,1,1280x720,240,stand,C,log+led,,,\n'
+    (tmp_path / "runs.csv").write_text(_RUNS_HEADER + row, encoding="utf-8")
+    with pytest.raises(ValueError, match="video_sha256"):
+        read_runs(tmp_path)
+
+
 def test_read_runs_rejects_a_run_listed_twice(tmp_path):
     from duckiebot_analysis.data.layout import read_runs
 
@@ -1448,7 +1458,13 @@ def test_write_macros_accepts_every_designation_of_a_valid_folder(side, motor):
 
 
 @pytest.mark.parametrize(
-    "folder", ["db17-r1-left-m9\n", "db17-r1-both-m9-m10\n", "db17-r1-left\n"]
+    "folder",
+    [
+        "db17-r1-left-m9\n",
+        "db17-r1-both-m9-m10\n",
+        "db17-r1-left\n",
+        "db17-r1\n-left-m9",
+    ],
 )
 def test_a_folder_name_with_a_newline_is_refused(folder):
     with pytest.raises(ValueError):

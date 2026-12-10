@@ -92,7 +92,7 @@ _FOLDER_CLAIM = re.compile(
 _FOLDER = re.compile(
     r"^db17-(?P<robot>[a-z0-9]+)-(?P<motor>left|right|both)(?P<ids>(?:-[a-z0-9]+)*)\Z"
 )
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 # ---------------------------------------------------------------- paths
